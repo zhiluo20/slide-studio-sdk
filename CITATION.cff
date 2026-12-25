@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use Slide Studio SDK in research or software, please cite this project."
+title: "Slide Studio SDK"
+type: software
+authors:
+  - family-names: Luo
+    given-names: Zhi
+version: 0.1.0
+license: Apache-2.0
+repository-code: https://github.com/zhiluo20/slide-studio-sdk

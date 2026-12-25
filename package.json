@@ -1,0 +1,17 @@
+{
+  "name": "@slidestudio/sdk",
+  "version": "0.1.0",
+  "description": "Open developer SDK for creating portable, editable Slide Studio presentations",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "Zhi Luo",
+  "engines": { "node": ">=20" },
+  "exports": { ".": { "types": "./src/index.d.ts", "import": "./src/index.mjs" }, "./schema": "./schemas/document-v0.1.schema.json" },
+  "types": "./src/index.d.ts",
+  "bin": { "slide-studio-sdk": "./bin/slide-studio-sdk.mjs" },
+  "files": ["src/", "bin/", "schemas/", "examples/", "docs/", "README.md", "README.zh-CN.md", "ACKNOWLEDGEMENTS.md", "THIRD_PARTY_NOTICES.md", "NOTICE", "LICENSE", "CITATION.cff"],
+  "scripts": { "test": "node --test tests/*.test.mjs", "demo": "node bin/slide-studio-sdk.mjs demo ./demo.json" },
+  "repository": { "type": "git", "url": "https://github.com/zhiluo20/slide-studio-sdk.git" },
+  "homepage": "https://www.mecury.co.uk/slide-studio/",
+  "private": true
+}
