@@ -6,3 +6,8 @@ Welcome. Slide Studio SDK is a deliberately small public exchange layer, separat
 npm test
 node bin/slide-studio-sdk.mjs validate examples/demo.json
 ```
+
+| Scope | What the two commands check |
+| :---: | --- |
+| <img src="docs/brand/sdk.png" width="40" alt="Slide Studio SDK"> | **SDK 0.1** · The tests check that rejected edits leave the deck unchanged. The CLI validates the two-slide demo. |
+| <img src="docs/brand/slide-studio.png" width="40" alt="Slide Studio"> | **Native editor** · Neither command tests import or playback in the app. |

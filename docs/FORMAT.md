@@ -8,6 +8,18 @@ A deck is JSON with a single `slides` array. Layout coordinates are in a 1920 ×
 
 Supported transition metadata: none, fade, push and morph. The simple HTML preview does **not** implement native transition rendering or guarantee font parity. Arbitrary scripts, embedded media, vector objects, React/WebGL scenes, rich-text multiple runs, and commercial templates are not part of v0.1. Unknown fields are rejected rather than silently discarded.
 
+**One title across two slides**
+
+In the bundled demo, the two text boxes that read “Make ideas move.” have different object IDs but share a match ID. The second box sits higher on the canvas and uses a smaller font.
+
+| Text box | Slide 1 | Slide 2 |
+| --- | ---: | ---: |
+| Left (x) | 144 | 144 |
+| Top (y) | 300 | 110 |
+| Width | 1632 | 920 |
+| Height | 360 | 210 |
+| Font size | 136 | 74 |
+
 ## Package
 
 An exchange SLD is a conventional unencrypted, store-only ZIP containing exactly:
@@ -16,6 +28,17 @@ An exchange SLD is a conventional unencrypted, store-only ZIP containing exactly
 - `document.json`: the UTF-8 document described above.
 
 The checksum detects corruption; it is not authentication or confidentiality. Do not put private material into an unencrypted exchange package unless you intend the recipient to read it. The native application may save into a different container; SDK 0.1 does not decode or alter the application's encrypted SLD files. Reader interoperability is tested on actual synthetic exchange packages, and the public schema version is distinct from the native manifest version.
+
+**Why the 0.1 demo has manifest version 28**
+
+The SDK 0.1 writer checks the whole deck for each feature in the order shown. The demo includes background colors, styled text and notes, so the first row applies.
+
+| First match | Version |
+| --- | ---: |
+| A slide background color | **28** |
+| A styled text run | **7** |
+| Speaker notes | **2** |
+| None of these features | **1** |
 
 ## Verification
 
