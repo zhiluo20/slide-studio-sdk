@@ -2,21 +2,22 @@
 
 The SDK uses two separate, versioned exchange profiles. An exchange document is not a copy of the application's entire document model. Code, chart and scene assets can be inserted into a native document without making those fields valid in the public document schema.
 
-Choose a reader by the file's contents. An exchange document and a protected editor document can both end in `.sld`.
+Choose a reader by the file's contents. An exchange document and a protected editor document can both end in `.sld`. A `.sldshow` is a separate native playback file, not a third SDK exchange profile.
 
 ```mermaid
 flowchart LR
     accTitle: Which reader can open this file?
-    accDescr: Use the JavaScript unpackers for public exchange files. Only a matching native reader opens a protected document.
+    accDescr: The SDK reads exchange documents and assets. Slide Studio opens protected documents in its editor and read-only shows in its player.
     document["Exchange .sld"] --> deck["unpackSLD"]
     asset[".sldasset"] --> item["unpackAsset"]
     protectedDoc["Protected .sld"] --> native["Native reader"]
+    show["Preview Only .sldshow"] --> player["Native playback"]
     classDef file fill:#263453,stroke:#263453,color:#fff
     classDef sdk fill:#EEF3FF,stroke:#4056B7,color:#263453
     classDef editor fill:#FFF1E8,stroke:#AA4626,color:#813316
-    class document,asset,protectedDoc file
+    class document,asset,protectedDoc,show file
     class deck,item sdk
-    class native editor
+    class native,player editor
 ```
 
 ## Package
@@ -29,6 +30,23 @@ Both public formats are **unencrypted** ZIP files. Keep the original packages al
 | `.sldasset` | `asset-manifest.json`, `asset.json` | `format: "studio.slide.asset"`, `schemaVersion: "0.2"`, `kind`, `asset: "asset.json"`, `assetSHA256` | 4 MiB archive, 2 MiB payload |
 
 Each manifest is limited to 16 KiB. The digest is lowercase SHA-256 over the exact uncompressed payload bytes. Members contain UTF-8 JSON. SDK writers use the stored method; readers accept stored and deflated members. The hash detects accidental changes, not authorship. The native app may save a protected file after editing. Reopen that file in Slide Studio or use the matching native CLI; SDK unpackers only accept the public exchange profile. The native asset importer also reads validated legacy raw asset JSON; it is not the transport produced by the SDK.
+
+## Native sharing and export
+
+Neither SDK 0.2.0 nor its MCP adapter decodes or imports a native `.sldshow`. Changing the extension in either direction does not convert a show to an editable `.sld` or a deck to a show. Keep the original deck for editing.
+
+| App action | Output |
+| --- | --- |
+| Preview Only · 仅预览 | Standalone `.sldshow` for read-only native playback. |
+| Editable Copy · 协作版 | Editable native `.sld` copy. Selected AI conversations include the message text but exclude tool logs and raw output. |
+| Web Version · 网页版 | Separate browser export, distinct from the SDK’s HTML preview. |
+| PDF | Static pages for reading or printing. |
+
+The app opens a show directly in the player, without entering the editor or offering a source viewer. The file retains native interactions and their runtime code. **Read-only is not DRM:** it does not guarantee protection against source extraction. Playback follows the receiving platform’s policy. On iPad, custom JavaScript and GLSL components are stored but not executed directly.
+
+Both native sharing options omit personal history and recordings by default. Only **Editable Copy** lets you include private records you explicitly select. **Web Version** and **PDF** include neither.
+
+Only the two native sharing actions can transcode eligible audio or video to reduce the size of the copy. Save and Save As retain personal history and recordings without transcoding the media.
 
 ## Native recordings
 
@@ -49,8 +67,6 @@ flowchart LR
 ```
 
 Selecting a take applies to the whole session. Changing slides plays only segments from that take. A missing segment never triggers playback from another take.
-
-Save and Save As retain personal history and recordings. Preview-only and collaboration shares omit both by default. Including content in a collaboration copy requires an explicit selection. Web and PDF exports carry neither.
 
 The SDK and optional stdio adapter do not encode or decode these protected fields. Unsupported versions, unexpected ZIP members and unknown document fields must fail before conversion. Keep the original intact; do not strip members, lower the manifest version or export a partial deck.
 
@@ -218,7 +234,7 @@ Build the current `studio-sld` development CLI in the **separate native checkout
 - `toNativeOperation(asset, {slide, ...frame})` returns **one proposal**, never a write. Some features, such as multi-run text, borders, gradient shapes or unsupported worksheet history, cannot be represented by that proposal. A conversion error directing you to `import-asset` is intentional. For a background, omit the placement frame. Explicit position in a supported proposal must fit on the page.
 - For code animations the default frame is (480, 270), 960 × 540. For code components, scenes and charts it is (320, 180), 1280 × 720. Explicit dimensions override `recommendedSize`, which overrides those defaults. Each omitted coordinate centers the final size along that axis. To retain the earlier full-canvas proposal, pass `x: 0, y: 0, width: 1920, height: 1080`. Text and shape proposals still use the original item geometry by default.
 - Direct package import preserves more content but not every catalog attribute. Native re-export regenerates identifiers and titles and may omit author, license, tags, parameter labels and editable-slot declarations. Keep distribution records and the original package. Texture-dependent objects, product stages, and library-only animations with attribution are not portable standalone assets in this profile.
-- The current iPad host treats user JS/GLSL components as external-playback-only. Native 3D, approved built-in content and restricted CSS animations have separate policies. A visible poster does not verify motion.
+- The iPad app stores custom JS/GLSL components but does not run them directly. Native 3D, approved built-in content and restricted CSS animations have separate policies. A visible poster does not verify motion.
 - The SDK never executes authored scripts or turns a file into an instruction. Schema validation is not a sandbox. The receiving application applies its own validation, playback policy and user-approved editing scope.
 
 ### Projection and readback reports

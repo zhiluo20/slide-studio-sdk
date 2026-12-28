@@ -136,19 +136,30 @@ The 0.2.0 distribution uses GitHub attachments, not npm or PyPI.
 
 In a compatible build of [Slide Studio (意映工坊)](https://www.mecury.co.uk/slide-studio/), open `identity.sld`. Drag `identity-vote.sldasset` onto the canvas to insert a new native chart with its own worksheet. For headless import, see the [native bridge](docs/FORMAT.md#native-bridge).
 
-Both exchange formats are **unencrypted**. The SDK cannot decode protected files saved by the editor. Reopen those in Slide Studio or its matching native reader.
+The SDK’s exchange `.sld` and `.sldasset` files are **unencrypted**. A protected `.sld` saved by the editor uses the same extension as an exchange deck. Open it in Slide Studio or its matching native reader.
+
+### Share a show or an editable deck
+
+| Choose in Slide Studio | What the recipient gets |
+| --- | --- |
+| **Preview Only** · `.sldshow` | A standalone, read-only show. The app opens it directly in playback, with native interactions but no editor or source viewer. |
+| **Editable Copy** · `.sld` | An editable native deck. If you share an AI conversation, the copy includes the message text but excludes tool logs and raw output. |
+| **Web Version** | A separate browser export, independent of the native show. |
+| **PDF** | Static pages for reading or printing. |
+
+A show includes the runtime code needed for interaction. **Read-only is not DRM.** Do not rely on it to prevent source extraction. Playback depends on the platform: iPad preserves custom JavaScript and GLSL components but does not run them directly.
+
+Neither the SDK nor the MCP adapter decodes or imports `.sldshow`. Keep the original `.sld` for editing. Changing the extension in either direction does not convert the file. See [native sharing and export](docs/FORMAT.md#native-sharing-and-export).
+
+Both native sharing options omit personal history and recordings by default. Only **Editable Copy** lets you include records you explicitly select. **Web Version** and **PDF** include neither.
+
+Slide Studio may compress eligible audio or video only when you choose **Preview Only** or **Editable Copy**. Save and Save As keep your personal history and recordings without transcoding media.
 
 ### Speaker recordings · native app in development
 
 This is **not a feature of SDK 0.2.0**. Saving a recording with a native deck for the first time requires document format v176. Decks without recordings do not need an upgrade for this feature.
 
 Recording a new take keeps earlier takes intact. The app associates each AAC/M4A segment with a stable slide ID and a recording interval. In **A → B → A**, the two visits to A stay in order. When you select a take for the whole session, changing slides plays audio only from that take.
-
-| Native action | Personal history and recordings |
-| --- | --- |
-| Save or Save As | Preserved |
-| Preview-only or collaboration share | Excluded by default. Explicitly select what to include in a collaboration copy. |
-| Web or PDF export | Excluded |
 
 SDK 0.2.0 cannot read or write these protected fields. If the SDK rejects a file, **keep the original**. Do not lower its version or remove entries to make it open. See the [recording example and exchange limits](docs/FORMAT.md#native-recordings).
 
@@ -289,7 +300,7 @@ The check uses a temporary workspace and no model. Installation never edits clie
 
 Run `npm run test:exchange` for JS/Python round trips. Set `STUDIO_SLD_BIN` to the matching native development CLI, then run `npm run test:conformance -- --python` to include the native reader and writer. See [verification](docs/FORMAT.md#verification) for the checks and device kit.
 
-Custom JavaScript or GLSL may show only a poster on iPad. Video, audio, editable SVG imports, arbitrary grouped layouts, component textures and full playback parity remain outside this profile. [Contributions](CONTRIBUTING.md) are welcome.
+A component poster does not confirm playback. Video, audio, editable SVG imports, arbitrary grouped layouts, component textures and full playback parity remain outside this profile. [Contributions](CONTRIBUTING.md) are welcome.
 
 ## License and attribution
 

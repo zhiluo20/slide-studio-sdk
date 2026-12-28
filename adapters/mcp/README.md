@@ -62,22 +62,41 @@ sequenceDiagram
 
 成功时输出 `"ok":true`。自检结束后关闭连接并删除临时工作区。这一步不启动 Claude Code，不读写它的配置，不发送模型请求。
 
+## 选择输入文件 / Choosing an input file
+
+自检用的 `offline.sld` 是公开交换稿。App 的「协作版」也使用 `.sld`，但扩展名不能证明 SDK 可读。SDK 和 MCP 都不能解码或导入 `.sldshow`。修改扩展名无法在这两种格式之间转换。
+
+The check uses a public exchange deck. The app’s **Editable Copy** also uses `.sld`, so the extension alone does not establish compatibility. Neither the SDK nor MCP decodes or imports `.sldshow`. Renaming either format to the other does not convert it.
+
+| App 选项 / App action | 输出 / Output |
+| --- | --- |
+| 仅预览 / Preview Only | `.sldshow` · 独立的原生只读交互放映文件。<br>Standalone, read-only native show with interactive playback. |
+| 协作版 / Editable Copy | `.sld` · 可编辑副本。选择分享 AI 对话时只带入正文，不含工具调用记录和原始输出。<br>Editable deck. Selected AI conversations include message text but exclude tool logs and raw output. |
+| 网页版 / Web Version | 独立的浏览器导出版本。<br>Separate browser export. |
+| PDF | 静态页面。<br>Static pages. |
+
+App 打开 `.sldshow` 直接放映，不进入编辑器，也不提供查看源码的入口。文件保留原生交互和运行时代码。只读不是 DRM，不保证源码无法被提取。实播能力因平台而异，iPad 保存自定义 JS／GLSL 组件但不直接运行。
+
+The app opens a show in the player, without an editor or source viewer. Native interactions and runtime code remain in the file. Read-only is not DRM and cannot guarantee that source code stays private. Playback varies by platform: iPad stores custom JavaScript and GLSL components but does not run them directly.
+
+只有选择「仅预览」或「协作版」时，App 才会按需压缩分享副本中适合转码的音视频。普通保存和另存为不转码。
+
+Only the two native sharing options may compress eligible audio or video in the copy. Save and Save As do not transcode media.
+
+遇到原生 `.sldshow` 或超出公开交换范围的 `.sld`，请保留原件，使用匹配的原生读取器。不要让客户端删掉未知内容或降低版本号重试。
+
+- `sld_inspect` 和 `sld_validate_document` 返回错误，不会把文件当作可读的交换稿。
+- `sld_unpack_deck` 和以文件为输入的 `sld_create_deck` 不输出部分内容，也不生成降级副本。
+
 ## 演讲录音与交换边界 / Native recordings
 
 **原生新版开发中，SDK 和 MCP 0.2.0 不打包或解码这些受保护字段。** 首次随稿保存录音时才需要原生格式 v176；没有录音的稿件不会因此升级。每次重录新增整场版本，不覆盖旧版。AAC/M4A 片段按稳定的幻灯片 ID 与录制时间段关联。**A → B → A** 保留两次访问 A 的顺序。选定整场版本后，翻页不跨版本补播。
 
-保存和另存保留个人历史与录音；仅预览和协作分享默认移除，协作版需显式选择带入的内容。网页和 PDF 不附带这些记录。
-
-| 工具 | 遇到超出公开交换范围的 `.sld` |
-| --- | --- |
-| `sld_inspect`、`sld_validate_document` | 返回错误，不当作可读交换稿 |
-| `sld_unpack_deck`、以文件为输入的 `sld_create_deck` | 不输出部分内容，不生成降级副本 |
-
-请保留原件，使用匹配的原生读取器。不要让客户端删掉未知内容或降低版本号重试。
+保存和另存为保留个人历史与录音。两种原生分享默认都不附带这些私密记录，只有「协作版」可以带入明确选择的内容。「网页版」和 PDF 均不附带这些记录。
 
 **Native app in development.** The first recording saved with a deck requires v176; decks without recordings need no upgrade for this feature. New takes preserve previous ones. AAC/M4A segments follow stable slide IDs and time intervals, including repeat visits. Slide changes use only the selected whole-session take, never another take as a fallback.
 
-Save and Save As keep personal history and recordings. Preview-only and collaboration shares omit both by default; inclusion in a collaboration copy requires explicit selection. Web and PDF exports exclude both. SDK and MCP 0.2.0 cannot read or write these protected fields. Keep the original when a tool rejects a file; never request a partial conversion.
+Save and Save As keep personal history and recordings. **Preview Only** and **Editable Copy** omit both by default. Only **Editable Copy** lets you include records you explicitly select. **Web Version** and **PDF** exclude both. SDK and MCP 0.2.0 cannot read or write these protected fields. Keep the original when a tool rejects a file; never request a partial conversion.
 
 ## 在 Claude Code 本机注册（手动）
 
