@@ -17,7 +17,67 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
+      - run: npm ci --ignore-scripts
+      - run: npm run check:schema
+      - run: npm run check:types
       - run: npm test
+      - run: npm run check:package
       - run: node bin/slide-studio-sdk.mjs validate examples/demo.json
       - run: node bin/slide-studio-sdk.mjs pack examples/demo.json smoke.sld
       - run: node bin/slide-studio-sdk.mjs html examples/demo.json smoke.html
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.9', '3.14']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s tests
+        working-directory: python
+      - run: python -m pip wheel --no-deps ./python
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm run test:exchange
+  optional-adapter:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci --ignore-scripts
+        working-directory: adapters/mcp
+      - run: npm test
+        working-directory: adapters/mcp
+      - run: npm ci --ignore-scripts
+      - run: npm run pack:release -- "$RUNNER_TEMP/attachments"
+      - name: Verify the standalone core without protocol dependencies
+        run: |
+          mkdir "$RUNNER_TEMP/core-only"
+          cd "$RUNNER_TEMP/core-only"
+          npm install --prefix . --offline --ignore-scripts --no-audit --no-fund --cache "$RUNNER_TEMP/core-cache" ../attachments/slidestudio-sdk-*.tgz
+          npm ls --all
+          test ! -e node_modules/.bin/slide-studio-mcp
+          node_modules/.bin/slide-studio-sdk schema both > schemas.json
+      - name: Install the two local attachments with an empty cache
+        run: |
+          cd "$RUNNER_TEMP/attachments"
+          sha256sum --check SHA256SUMS
+          npm install --prefix . --offline --ignore-scripts --no-audit --no-fund --cache "$RUNNER_TEMP/pair-cache" ./slidestudio-sdk-*.tgz ./slidestudio-mcp-*.tgz
+          npm ls --all
+          node_modules/.bin/slide-studio-sdk validate node_modules/@slidestudio/sdk/examples/demo.json
+          node node_modules/@slidestudio/mcp/bin/verify-stdio.mjs
+      - name: Verify the adapter without a separate SDK installation
+        run: |
+          mkdir "$RUNNER_TEMP/adapter-only"
+          cd "$RUNNER_TEMP/adapter-only"
+          npm install --prefix . --offline --ignore-scripts --no-audit --no-fund --cache "$RUNNER_TEMP/adapter-cache" ../attachments/slidestudio-mcp-*.tgz
+          node node_modules/@slidestudio/mcp/bin/verify-stdio.mjs

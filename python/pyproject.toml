@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "slidestudio-sdk"
+version = "0.2.0"
+description = "Open Python SDK for creating portable, editable Slide Studio presentations (.sld) and structured AI assets (.sldasset)"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.9"
+authors = [{ name = "Zhi Luo" }]
+keywords = ["slide-studio", "presentations", "sld", "ai-agent", "scientific-visualization"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["slidestudio_sdk*"]

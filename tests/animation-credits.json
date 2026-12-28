@@ -1,0 +1,468 @@
+[
+  {
+    "name": "offline-svg",
+    "input": {
+      "markup": "<svg xmlns=\"http://www.w3.org/2000/svg\"><path id=\"wave\" d=\"M0 0L2 1\" pathLength=\"360\"/><use href=\"#wave\"/></svg>",
+      "stylesheet": ".mark{animation:fade 4s infinite}@keyframes fade{to{opacity:.5}}"
+    },
+    "strictValid": true,
+    "expected": {
+      "markup": "<svg xmlns=\"http://www.w3.org/2000/svg\"><path id=\"wave\" d=\"M0 0L2 1\" pathLength=\"360\"/><use href=\"#wave\"/></svg>",
+      "stylesheet": ".mark{animation:fade 4s infinite}@keyframes fade{to{opacity:.5}}"
+    }
+  },
+  {
+    "name": "html-credit",
+    "input": {
+      "markup": "<!-- From Uiverse.io by SelfMadeSystem - https://uiverse.io/SelfMadeSystem/giant-bird-69\nMIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem) -->\n<svg xmlns=\"http://www.w3.org/2000/svg\"><path id=\"wave\" d=\"M0 0L2 1\" pathLength=\"360\"/><use href=\"#wave\"/></svg>",
+      "stylesheet": ".mark{animation:fade 4s infinite}@keyframes fade{to{opacity:.5}}"
+    },
+    "strictValid": false,
+    "expected": {
+      "author": "SelfMadeSystem",
+      "license": "MIT",
+      "description": "<!-- From Uiverse.io by SelfMadeSystem - https://uiverse.io/SelfMadeSystem/giant-bird-69\nMIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem) -->",
+      "markup": "\n<svg xmlns=\"http://www.w3.org/2000/svg\"><path id=\"wave\" d=\"M0 0L2 1\" pathLength=\"360\"/><use href=\"#wave\"/></svg>",
+      "stylesheet": ".mark{animation:fade 4s infinite}@keyframes fade{to{opacity:.5}}"
+    }
+  },
+  {
+    "name": "css-credit-url",
+    "input": {
+      "markup": "<svg xmlns=\"http://www.w3.org/2000/svg\"><path id=\"wave\" d=\"M0 0L2 1\" pathLength=\"360\"/><use href=\"#wave\"/></svg>",
+      "stylesheet": "/* From Uiverse.io by SelfMadeSystem - https://uiverse.io/SelfMadeSystem/giant-bird-69\nMIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem) */\n.mark{animation:fade 4s infinite}@keyframes fade{to{opacity:.5}}"
+    },
+    "strictValid": false,
+    "expected": {
+      "author": "SelfMadeSystem",
+      "license": "MIT",
+      "description": "/* From Uiverse.io by SelfMadeSystem - https://uiverse.io/SelfMadeSystem/giant-bird-69\nMIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem) */",
+      "markup": "<svg xmlns=\"http://www.w3.org/2000/svg\"><path id=\"wave\" d=\"M0 0L2 1\" pathLength=\"360\"/><use href=\"#wave\"/></svg>",
+      "stylesheet": "\n.mark{animation:fade 4s infinite}@keyframes fade{to{opacity:.5}}"
+    }
+  },
+  {
+    "name": "html-ordinary",
+    "input": {
+      "markup": "<!-- Offline credit only --><div/>",
+      "stylesheet": ""
+    },
+    "strictValid": false,
+    "errorField": "markup"
+  },
+  {
+    "name": "css-credit-plain",
+    "input": {
+      "markup": "<div/>",
+      "stylesheet": "/* Copyright (c) Studio. MIT License. */\n.mark{animation:fade 4s infinite}@keyframes fade{to{opacity:.5}}"
+    },
+    "strictValid": true,
+    "expected": {
+      "markup": "<div/>",
+      "stylesheet": "/* Copyright (c) Studio. MIT License. */\n.mark{animation:fade 4s infinite}@keyframes fade{to{opacity:.5}}"
+    }
+  },
+  {
+    "name": "credit-fields-only",
+    "input": {
+      "markup": "<svg xmlns=\"http://www.w3.org/2000/svg\"><path id=\"wave\" d=\"M0 0L2 1\" pathLength=\"360\"/><use href=\"#wave\"/></svg>",
+      "stylesheet": ".mark{animation:fade 4s infinite}@keyframes fade{to{opacity:.5}}",
+      "author": "SelfMadeSystem",
+      "license": "MIT",
+      "description": "From Uiverse.io by SelfMadeSystem - https://uiverse.io/SelfMadeSystem/giant-bird-69\nMIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem)",
+      "tags": [
+        "SVG"
+      ]
+    },
+    "strictValid": true,
+    "expected": {
+      "markup": "<svg xmlns=\"http://www.w3.org/2000/svg\"><path id=\"wave\" d=\"M0 0L2 1\" pathLength=\"360\"/><use href=\"#wave\"/></svg>",
+      "stylesheet": ".mark{animation:fade 4s infinite}@keyframes fade{to{opacity:.5}}",
+      "author": "SelfMadeSystem",
+      "license": "MIT",
+      "description": "From Uiverse.io by SelfMadeSystem - https://uiverse.io/SelfMadeSystem/giant-bird-69\nMIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem)",
+      "tags": [
+        "SVG"
+      ]
+    }
+  },
+  {
+    "name": "neutral-with-slot",
+    "input": {
+      "markup": "<p class=\"mark\">Hi</p>",
+      "stylesheet": ".mark{animation:fade 4s infinite}@keyframes fade{to{opacity:.5}}",
+      "author": "Studio",
+      "description": "Offline test",
+      "license": "Test only",
+      "tags": [
+        "demo"
+      ],
+      "editableTextSlots": [
+        {
+          "selector": ".mark",
+          "label": "Title",
+          "defaultText": "Hi"
+        }
+      ]
+    },
+    "strictValid": true,
+    "expected": {
+      "markup": "<p class=\"mark\">Hi</p>",
+      "stylesheet": ".mark{animation:fade 4s infinite}@keyframes fade{to{opacity:.5}}",
+      "author": "Studio",
+      "description": "Offline test",
+      "license": "Test only",
+      "tags": [
+        "demo"
+      ],
+      "editableTextSlots": [
+        {
+          "selector": ".mark",
+          "label": "Title",
+          "defaultText": "Hi"
+        }
+      ]
+    }
+  },
+  {
+    "name": "two-sources-existing-description",
+    "input": {
+      "markup": " <!-- 作者：小舟 -->\n<div/>",
+      "stylesheet": "/*! Source: https://example.invalid/a\r\n * SPDX-License-Identifier: BSD-2-Clause */p{color:red}",
+      "description": "已有说明 ",
+      "author": "小舟"
+    },
+    "strictValid": false,
+    "expected": {
+      "markup": " \n<div/>",
+      "stylesheet": "p{color:red}",
+      "description": "已有说明 \n<!-- 作者：小舟 -->\n/*! Source: https://example.invalid/a\r\n * SPDX-License-Identifier: BSD-2-Clause */",
+      "author": "小舟",
+      "license": "BSD-2-Clause"
+    }
+  },
+  {
+    "name": "css-token-boundary",
+    "input": {
+      "markup": "<div/>",
+      "stylesheet": "a/* Copyright © Studio https://example.invalid/art */b{color:red}"
+    },
+    "strictValid": false,
+    "expected": {
+      "markup": "<div/>",
+      "stylesheet": "a/**/b{color:red}",
+      "description": "/* Copyright © Studio https://example.invalid/art */"
+    }
+  },
+  {
+    "name": "css-spaces-and-strings",
+    "input": {
+      "markup": "<div/>",
+      "stylesheet": "p{content:\"/* not a comment */\";color:red} /* Copyright © Studio https://example.invalid/art */ /* local */"
+    },
+    "strictValid": false,
+    "expected": {
+      "markup": "<div/>",
+      "stylesheet": "p{content:\"/* not a comment */\";color:red}  /* local */",
+      "description": "/* Copyright © Studio https://example.invalid/art */"
+    }
+  },
+  {
+    "name": "url-no-inferred-author",
+    "input": {
+      "markup": "<svg/>",
+      "stylesheet": "/* https://example.invalid/art */"
+    },
+    "strictValid": false,
+    "expected": {
+      "markup": "<svg/>",
+      "stylesheet": "",
+      "description": "/* https://example.invalid/art */"
+    }
+  },
+  {
+    "name": "no-guessed-license",
+    "input": {
+      "markup": "<div/>",
+      "stylesheet": "/* From example.invalid by Lee - https://example.invalid/a\nMIT License or GPL */"
+    },
+    "strictValid": false,
+    "expected": {
+      "markup": "<div/>",
+      "stylesheet": "",
+      "author": "Lee",
+      "description": "/* From example.invalid by Lee - https://example.invalid/a\nMIT License or GPL */"
+    }
+  },
+  {
+    "name": "svg-fragments",
+    "input": {
+      "markup": "<svg><path style=\"filter:url(#local)\" fill=\"url(#color)\"/></svg>",
+      "stylesheet": "path{fill:url(\"#local\");filter:url( #shadow )}p::before{content:\"url(foo)\"}"
+    },
+    "strictValid": true,
+    "expected": {
+      "markup": "<svg><path style=\"filter:url(#local)\" fill=\"url(#color)\"/></svg>",
+      "stylesheet": "path{fill:url(\"#local\");filter:url( #shadow )}p::before{content:\"url(foo)\"}"
+    }
+  },
+  {
+    "name": "conflicting-author",
+    "input": {
+      "markup": "<!-- From Uiverse.io by SelfMadeSystem - https://uiverse.io/SelfMadeSystem/giant-bird-69\nMIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem) --><p/>",
+      "stylesheet": "",
+      "author": "Other"
+    },
+    "strictValid": false,
+    "errorField": "author"
+  },
+  {
+    "name": "conflicting-license",
+    "input": {
+      "markup": "<p/>",
+      "stylesheet": "/* From Uiverse.io by SelfMadeSystem - https://uiverse.io/SelfMadeSystem/giant-bird-69\nMIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem) */",
+      "license": "Other"
+    },
+    "strictValid": false,
+    "errorField": "license"
+  },
+  {
+    "name": "pinned",
+    "input": {
+      "markup": "<!-- From Uiverse.io by SelfMadeSystem - https://uiverse.io/SelfMadeSystem/giant-bird-69\nMIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem) --><p/>",
+      "stylesheet": ""
+    },
+    "strictValid": false,
+    "errorField": "markup",
+    "preserveCreditPosition": true
+  },
+  {
+    "name": "pinned-notice",
+    "input": {
+      "markup": "<p/>",
+      "stylesheet": "/* Source: https://example.invalid/art\nThis credit must stay in the file header */"
+    },
+    "strictValid": false,
+    "errorField": "stylesheet"
+  },
+  {
+    "name": "ambiguous-https-comment",
+    "input": {
+      "markup": "<p/>",
+      "stylesheet": "/* import url(https://example.invalid/remote) */"
+    },
+    "strictValid": false,
+    "errorField": "stylesheet"
+  },
+  {
+    "name": "unterminated-css-credit",
+    "input": {
+      "markup": "<p/>",
+      "stylesheet": "/* Author: Lee - https://example.invalid/art"
+    },
+    "strictValid": false,
+    "errorField": "stylesheet"
+  },
+  {
+    "name": "quoted-comment-is-not-credit",
+    "input": {
+      "markup": "<p/>",
+      "stylesheet": "p::after{content:\"/* Source: https://example.invalid/art */\"}"
+    },
+    "strictValid": false,
+    "errorField": "stylesheet"
+  },
+  {
+    "name": "escaped-quote",
+    "input": {
+      "markup": "<p/>",
+      "stylesheet": "p:after{content:\"x\\\"/* Source: https://example.invalid/a */\"}"
+    },
+    "strictValid": false,
+    "errorField": "stylesheet"
+  },
+  {
+    "name": "external-after-credit",
+    "input": {
+      "markup": "<p/>",
+      "stylesheet": "/* From Uiverse.io by SelfMadeSystem - https://uiverse.io/SelfMadeSystem/giant-bird-69\nMIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem) */p{background:url(https://example.invalid/image)}"
+    },
+    "strictValid": false,
+    "errorField": "stylesheet"
+  },
+  {
+    "name": "local-file",
+    "input": {
+      "markup": "<p/>",
+      "stylesheet": "p{background:url(file:///tmp/a)}"
+    },
+    "strictValid": false,
+    "errorField": "stylesheet"
+  },
+  {
+    "name": "protocol-relative",
+    "input": {
+      "markup": "<p/>",
+      "stylesheet": "p{background:url(//example.invalid/a)}"
+    },
+    "strictValid": false,
+    "errorField": "stylesheet"
+  },
+  {
+    "name": "relative-import",
+    "input": {
+      "markup": "<p/>",
+      "stylesheet": "@import \"theme.css\";"
+    },
+    "strictValid": false,
+    "errorField": "stylesheet"
+  },
+  {
+    "name": "escaped-resource",
+    "input": {
+      "markup": "<p/>",
+      "stylesheet": "p{background:u\\72l(\"//example.invalid/a\")}"
+    },
+    "strictValid": false,
+    "errorField": "stylesheet"
+  },
+  {
+    "name": "style-attribute",
+    "input": {
+      "markup": "<p style=\"background:url(//example.invalid/image)\"/>",
+      "stylesheet": ""
+    },
+    "strictValid": false,
+    "errorField": "markup"
+  },
+  {
+    "name": "script-after-credit",
+    "input": {
+      "markup": "<!-- From Uiverse.io by SelfMadeSystem - https://uiverse.io/SelfMadeSystem/giant-bird-69\nMIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem) --><script/>",
+      "stylesheet": ""
+    },
+    "strictValid": false,
+    "errorField": "markup"
+  },
+  {
+    "name": "xml-directive",
+    "input": {
+      "markup": "<?xml version=\"1.0\"?><svg/>",
+      "stylesheet": ""
+    },
+    "strictValid": false,
+    "errorField": "markup"
+  },
+  {
+    "name": "doctype",
+    "input": {
+      "markup": "<!-- From Uiverse.io by SelfMadeSystem - https://uiverse.io/SelfMadeSystem/giant-bird-69\nMIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem) --><!DOCTYPE svg><svg/>",
+      "stylesheet": ""
+    },
+    "strictValid": false,
+    "errorField": "markup"
+  },
+  {
+    "name": "comment-in-markup",
+    "input": {
+      "markup": "<div><!-- Author: Studio --></div>",
+      "stylesheet": ""
+    },
+    "strictValid": false,
+    "errorField": "markup"
+  },
+  {
+    "name": "malformed-comment",
+    "input": {
+      "markup": "<!-- Author: A -- B --><p/>",
+      "stylesheet": ""
+    },
+    "strictValid": false,
+    "errorField": "markup"
+  },
+  {
+    "name": "markup-hidden-in-credit",
+    "input": {
+      "markup": "<!-- Author: Studio <script/> --><p/>",
+      "stylesheet": ""
+    },
+    "strictValid": false,
+    "errorField": "markup"
+  },
+  {
+    "name": "markup-in-stylesheet",
+    "input": {
+      "markup": "<p/>",
+      "stylesheet": "<style>p{color:red}</style>"
+    },
+    "strictValid": false,
+    "errorField": "stylesheet"
+  },
+  {
+    "name": "file-selector-and-local-data",
+    "input": {
+      "markup": "<p/>",
+      "stylesheet": ".file:hover{opacity:.7}p{background:url('data:image/png;base64,iVBORw0KGgo=')}"
+    },
+    "strictValid": true,
+    "expected": {
+      "markup": "<p/>",
+      "stylesheet": ".file:hover{opacity:.7}p{background:url('data:image/png;base64,iVBORw0KGgo=')}"
+    }
+  },
+  {
+    "name": "comment-in-unquoted-url",
+    "input": {
+      "markup": "<p/>",
+      "stylesheet": "p{background:url(/* https://example.invalid/x */#art)}"
+    },
+    "strictValid": false,
+    "errorField": "stylesheet"
+  },
+  {
+    "name": "url-with-non-css-space",
+    "input": {
+      "markup": "<p/>",
+      "stylesheet": "p{background:url( #art)}"
+    },
+    "strictValid": false,
+    "errorField": "stylesheet"
+  },
+  {
+    "name": "encoded-document-data",
+    "input": {
+      "markup": "<p/>",
+      "stylesheet": "p{background:url(data:text/html;base64,SGVsbG8=)}"
+    },
+    "strictValid": false,
+    "errorField": "stylesheet"
+  },
+  {
+    "name": "credit-overflow",
+    "input": {
+      "markup": "<p/>",
+      "stylesheet": "/* Copyright © Studio https://example.invalid/art */",
+      "description": "舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟舟"
+    },
+    "strictValid": false,
+    "errorField": "description"
+  },
+  {
+    "name": "long-author",
+    "input": {
+      "markup": "<!-- Author: 作作作作作作作作作作作作作作作作作作作作作作作作作作作作作作作作作作作作作作作作作 --><p/>",
+      "stylesheet": ""
+    },
+    "strictValid": false,
+    "errorField": "author"
+  },
+  {
+    "name": "long-license",
+    "input": {
+      "markup": "<!-- License: LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL --><p/>",
+      "stylesheet": ""
+    },
+    "strictValid": false,
+    "errorField": "license"
+  }
+]

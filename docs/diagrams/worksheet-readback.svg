@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="366" viewBox="0 0 640 366" role="img" aria-labelledby="title description">
+  <title id="title">三项工作表修改后的两港客流</title>
+  <desc id="description">按春夏秋冬排列，南港为 31、81、64、39 人，北港（复核）为 24、65、缺测、33 人。北港秋季的缓存值是 0，缺测索引是 2，图中不在零点落标记。</desc>
+  <rect x="1" y="1" width="638" height="364" rx="14" fill="#F7F9FF" stroke="#D4DCED"/>
+  <g font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif" font-size="20" fill="#263453">
+    <text x="28" y="40" font-weight="bold">客流（人）</text>
+    <circle cx="312" cy="33" r="7" fill="#4056B7"/>
+    <text x="329" y="40">南港</text>
+    <path d="M427 24l9 9-9 9-9-9Z" fill="#AA4626"/>
+    <text x="446" y="40">北港（复核）</text>
+    <rect x="365" y="67" width="88" height="203" rx="8" fill="#E9EEFB"/>
+    <g fill="#50617D" font-size="18" text-anchor="end">
+      <text x="56" y="76">100</text>
+      <text x="56" y="176">50</text>
+      <text x="56" y="276">0</text>
+    </g>
+    <path d="M66 70H612M66 170H612" stroke="#CBD4E5" stroke-dasharray="5 5"/>
+    <path d="M66 270H612" stroke="#8695B0" stroke-width="1.5"/>
+    <g text-anchor="middle">
+      <text x="91" y="297">春</text>
+      <text x="250" y="297">夏</text>
+      <text x="409" y="297">秋</text>
+      <text x="568" y="297">冬</text>
+      <g fill="#4056B7">
+        <path d="M91 208L250 108L409 142L568 192" fill="none" stroke="#4056B7" stroke-width="4" stroke-linejoin="round"/>
+        <circle cx="91" cy="208" r="5"/>
+        <circle cx="250" cy="108" r="5"/>
+        <circle cx="409" cy="142" r="5"/>
+        <circle cx="568" cy="192" r="5"/>
+      </g>
+      <g fill="#30459E" font-weight="bold">
+        <text x="91" y="189">31</text>
+        <text x="250" y="91">81</text>
+        <text x="409" y="124">64</text>
+        <text x="568" y="174">39</text>
+      </g>
+      <g fill="#AA4626">
+        <path d="M91 222L250 140" fill="none" stroke="#AA4626" stroke-width="3.5" stroke-dasharray="9 6"/>
+        <path d="M91 216l6 6-6 6-6-6ZM250 134l6 6-6 6-6-6ZM568 198l6 6-6 6-6-6Z"/>
+      </g>
+      <g fill="#943A1D" font-weight="bold">
+        <text x="91" y="250">24</text>
+        <text x="250" y="164">65</text>
+        <text x="409" y="223">缺测</text>
+        <text x="568" y="234">33</text>
+      </g>
+    </g>
+    <path d="M28 312H612" stroke="#CBD4E5"/>
+    <text x="28" y="345">北港秋季：47 → “—”</text>
+    <text x="607" y="345" font-size="19" text-anchor="end" font-family="Menlo, Consolas, monospace">values[2] = 0 · missing = [2]</text>
+  </g>
+</svg>

@@ -1,0 +1,11 @@
+Slide Studio MCP Adapter
+Copyright 2026 Zhi Luo
+
+This optional Apache-2.0 adapter is a separate release artifact. Its
+server and tests originated in Slide Studio SDK 0.2.0. The adapter now
+uses package imports and a separate local stdio verification command.
+The offline attachment includes the same-version SDK, with its own
+LICENSE and NOTICE. It does not include the proprietary Slide Studio app.
+
+See THIRD_PARTY_NOTICES.md for the protocol library and validation
+library licenses. Other bundled dependencies retain their own notices.

@@ -1,4 +1,11 @@
 node_modules/
+node-compile-cache/
+/.local-verify/
+/release/
+*.tmp
+*.log
+*.swp
+*~
 *.tgz
 .DS_Store
 coverage/
@@ -9,3 +16,10 @@ demo.html
 .env.*
 
 !examples/demo.json
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.whl
+.venv/
+python/build/
+python/dist/

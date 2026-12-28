@@ -1,0 +1,166 @@
+{
+  "colorJPEG": "/9j/4AAQSkZJRgABAgAAAQABAAD//gAQTGF2YzYyLjI4LjEwMQD/2wBDAAgEBAQEBAUFBQUFBQYGBgYGBgYGBgYGBgYHBwcICAgHBwcGBgcHCAgICAkJCQgICAgJCQoKCgwMCwsODg4RERT/xABMAAEBAAAAAAAAAAAAAAAAAAAABwEBAQAAAAAAAAAAAAAAAAAABAUQAQAAAAAAAAAAAAAAAAAAAAARAQAAAAAAAAAAAAAAAAAAAAD/wAARCAAGAAgDASIAAhEAAxEA/9oADAMBAAIRAxEAPwCegFpr/9k=",
+  "htmlCredit": {
+    "name": "html-credit",
+    "input": {
+      "markup": "<!-- From Uiverse.io by SelfMadeSystem - https://uiverse.io/SelfMadeSystem/giant-bird-69\nMIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem) -->\n<svg xmlns=\"http://www.w3.org/2000/svg\"><path id=\"wave\" d=\"M0 0L2 1\" pathLength=\"360\"/><use href=\"#wave\"/></svg>",
+      "stylesheet": ".mark{animation:fade 4s infinite}@keyframes fade{to{opacity:.5}}"
+    },
+    "strictValid": false,
+    "expected": {
+      "author": "SelfMadeSystem",
+      "license": "MIT",
+      "description": "<!-- From Uiverse.io by SelfMadeSystem - https://uiverse.io/SelfMadeSystem/giant-bird-69\nMIT License, Copyright (c) SelfMadeSystem (SelfMadeSystem) -->",
+      "markup": "\n<svg xmlns=\"http://www.w3.org/2000/svg\"><path id=\"wave\" d=\"M0 0L2 1\" pathLength=\"360\"/><use href=\"#wave\"/></svg>",
+      "stylesheet": ".mark{animation:fade 4s infinite}@keyframes fade{to{opacity:.5}}"
+    }
+  },
+  "chartLayout": {
+    "kind": "chart",
+    "title": "两港客流",
+    "recommendedSize": {
+      "width": 1024,
+      "height": 560
+    },
+    "chartData": {
+      "title": "两港客流",
+      "unit": "人",
+      "categories": [
+        "春",
+        "夏",
+        "秋",
+        "冬"
+      ],
+      "series": [
+        {
+          "name": "南港",
+          "column": 1,
+          "values": [
+            28,
+            81,
+            64,
+            39
+          ]
+        },
+        {
+          "name": "北港",
+          "column": 2,
+          "values": [
+            24,
+            65,
+            47,
+            33
+          ]
+        }
+      ],
+      "worksheet": {
+        "cells": [
+          [
+            "季度",
+            "南港",
+            "北港"
+          ],
+          [
+            "春",
+            "28",
+            "24"
+          ],
+          [
+            "夏",
+            "81",
+            "65"
+          ],
+          [
+            "秋",
+            "64",
+            "47"
+          ],
+          [
+            "冬",
+            "39",
+            "33"
+          ]
+        ],
+        "styles": {
+          "65": {
+            "bold": true
+          }
+        },
+        "spans": [],
+        "columnWidths": {
+          "1": 128
+        },
+        "rowHeights": {},
+        "categoryColumn": 0,
+        "plottedColumns": [
+          1,
+          2
+        ],
+        "design": {
+          "kind": "line",
+          "theme": "neonAurora",
+          "transparentBackground": true,
+          "colors": [
+            {
+              "red": 0.15,
+              "green": 0.74,
+              "blue": 0.83,
+              "opacity": 1
+            },
+            {
+              "red": 1,
+              "green": 0.52,
+              "blue": 0.23,
+              "opacity": 0.8
+            }
+          ],
+          "showTitle": true,
+          "titleOffsetX": -0.125,
+          "titleOffsetY": 0,
+          "showLegend": true,
+          "legendPosition": "bottom",
+          "legendOffsetX": 0.0625,
+          "legendOffsetY": -0.05,
+          "showLabels": true,
+          "showAxis": true,
+          "grid": true,
+          "points": true,
+          "curve": "straight",
+          "lineWidth": 3.5,
+          "interactive": true,
+          "motion": "sweep",
+          "duration": 0.8,
+          "stack": "grouped",
+          "fillRadar": false,
+          "depth": false,
+          "wireframe": false,
+          "contour": false,
+          "explode": false,
+          "pieSplit": "none",
+          "hole": 0.55,
+          "gap": 0.27,
+          "bins": 0,
+          "showTotal": true,
+          "volume": false,
+          "xTitle": "",
+          "yTitle": "",
+          "format": "general",
+          "decimals": 1,
+          "fontSize": 17,
+          "fontName": "",
+          "fillHeader": true,
+          "plots": {},
+          "secondary": [],
+          "firstRowHeader": true,
+          "firstColumnHeader": false,
+          "banded": true,
+          "borders": true,
+          "alignment": "leading",
+          "borderWidth": 1,
+          "selectedSeries": 0,
+          "pairedX": false
+        }
+      }
+    }
+  }
+}

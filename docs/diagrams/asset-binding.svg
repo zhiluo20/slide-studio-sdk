@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="348" viewBox="0 0 640 348" role="img" aria-labelledby="title description">
+  <title id="title">v174 原生 CLI：同一素材的两条回导路径</title>
+  <desc id="description">七类素材分两路核对。整包导入保存来源绑定，直接应用画布操作不绑定。回导时两路的素材 ID、作者和许可不同。针对组件和动画分别核对参数显示名与文字槽位。</desc>
+  <rect x="1" y="1" width="638" height="346" rx="14" fill="#F7F9FF" stroke="#D4DCED"/>
+  <g font-family="Arial, PingFang SC, Microsoft YaHei, sans-serif" font-size="19" fill="#263453">
+    <text x="24" y="40" font-weight="bold">v174 回导</text>
+    <rect x="286" y="14" width="196" height="40" rx="8" fill="#263453"/>
+    <path d="M384 54V68H262V84M384 68H506V84" fill="none" stroke="#65738D" stroke-width="2"/>
+    <path d="M256 78L262 86L268 78M500 78L506 86L512 78" fill="#65738D"/>
+    <rect x="147" y="88" width="230" height="238" rx="10" fill="#E8EEFF"/>
+    <rect x="391" y="88" width="230" height="238" rx="10" fill="#FFEEE3"/>
+    <path d="M22 145H621M22 190H621M22 235H621M22 280H621" stroke="#BCC7DA"/>
+    <text x="24" y="124" font-weight="bold">核对字段</text>
+    <text x="24" y="175">素材 ID</text>
+    <text x="24" y="220">作者与许可</text>
+    <text x="24" y="265">参数显示名</text>
+    <text x="24" y="310">动画槽位</text>
+    <g text-anchor="middle">
+      <text x="384" y="41" fill="#FFFFFF">同一份 .sldasset</text>
+      <g fill="#30459E">
+        <text x="262" y="124" font-weight="bold">整包 import-asset</text>
+        <text x="262" y="175">与原包相同</text>
+        <text x="262" y="220">保留原值</text>
+        <text x="262" y="265">流速、缩放</text>
+        <text x="262" y="310">状态 · .badge · LIVE</text>
+      </g>
+      <g fill="#903B1B">
+        <text x="506" y="124" font-weight="bold">单条提案 apply</text>
+        <text x="506" y="175">重新生成</text>
+        <text x="506" y="220">缺失</text>
+        <text x="506" y="265">无参数显示名</text>
+        <text x="506" y="310">归一后为空列表</text>
+      </g>
+    </g>
+  </g>
+</svg>

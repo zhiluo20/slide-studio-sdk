@@ -4,24 +4,21 @@
 </h1>
 
 <p align="center">
-  <strong>Make ideas move.</strong> Create editable <code>.sld</code> presentations and preview them in a browser.
+  <strong>Make ideas move.</strong> Build editable <code>.sld</code> decks and reusable <code>.sldasset</code> files.
 </p>
 
 <p align="center">
   <a href="LICENSE"><img src="docs/badges/license.svg" alt="SDK license: Apache-2.0"></a>
   <a href="package.json"><img src="docs/badges/node.svg" alt="JavaScript and CLI: Node.js 20+"></a>
+  <a href="python/README.md"><img src="docs/badges/python.svg" alt="Optional Python SDK: Python 3.9+"></a>
+  <a href="docs/FORMAT.md"><img src="docs/badges/format.svg" alt="Exchange format 0.2"></a>
 </p>
 
 <p align="center">
   <a href="README.zh-CN.md">简体中文</a> ·
-  <a href="#quick-start">Quick start</a> ·
-  <a href="docs/FORMAT.md">Format reference</a> ·
-  <a href="ACKNOWLEDGEMENTS.md">Acknowledgements</a> ·
-  <a href="https://www.mecury.co.uk/slide-studio/">Slide Studio</a>
-</p>
-
-<p align="center">
-  <strong>0.2 design preview</strong> · The public SDK is <strong>0.1</strong>. Its demo creates a text deck, not the slides shown here.
+  <a href="#build-two-decks-offline">Quick start</a> ·
+  <a href="examples/featured.mjs">Source</a> ·
+  <a href="ACKNOWLEDGEMENTS.md">Credits</a>
 </p>
 
 <p align="center">
@@ -98,30 +95,84 @@
 
 </details>
 
-These are static images of the 0.2 HTML previews. **Afterglow** uses layered gradients to recreate the glow of a light festival. **Quarterly brief** follows customer renewals using fictional data and interviews. The images show layout, not native playback or tap interactions.
+<a name="quick-start"></a>
 
-## App picks
+## Build two decks offline
 
-<img align="right" src="docs/brand/slide-studio.png" width="56" alt="Slide Studio editor">
+[One script](examples/featured.mjs) builds two editable 12-slide decks. On slide 9 of **Afterglow**, edit the festival pass and its stub separately. On slide 5 of **Quarterly brief**, move each line segment, point or label independently.
 
-These four covers come from the native Slide Studio app, not the SDK. They combine the app’s own layers, CC0 textures from Poly Haven and original line art.
+The gallery shows the SDK’s HTML previews. Afterglow layers gradient ellipses to approximate the native template’s rim light. These previews show layout only. Native playback and tap interactions haven’t been verified.
+
+Look for `slidestudio-sdk-0.2.0.tgz` and `SHA256SUMS` under [GitHub Releases](https://github.com/zhiluo20/slide-studio-sdk/releases). Compare the archive’s SHA-256 with the matching line before installing. The automatic source download does not bundle dependencies. If the attachments are not listed, use [the source instructions](#from-source).
+
+Put the **0.2.0 core archive** in an empty directory and run with Node.js 20+:
+
+```sh
+npm install --prefix . --offline --ignore-scripts --no-audit --no-fund ./slidestudio-sdk-0.2.0.tgz
+node node_modules/@slidestudio/sdk/examples/featured.mjs --lang en
+```
+
+In a [source checkout](#from-source) with dependencies installed, run `node examples/featured.mjs --lang en` instead. English is the default. Use `--lang zh` for Chinese. Both languages create `featured/` in the current directory. The script stops if it already exists, so rename or move it before generating the other edition.
+
+**Afterglow** · `identity.sld` · `identity.html`
+
+- Slide 7 · Audience vote (doughnut): `identity-vote.sldasset`
+
+**Quarterly brief** · `brief.sld` · `brief.html`
+
+- Slide 5 · Renewal rate (line): `brief-trend.sldasset`
+- Slide 6 · Renewals (table): `brief-breakdown.sldasset`
+- Slide 9 · Customer needs (bars): `brief-needs.sldasset`
+
+Open either HTML file locally and use the arrow keys to change slides. The data and interview are fictional. Each of the four `.sldasset` files has its own editable worksheet. **Editing a worksheet does not update the deck’s shapes or text.**
+
+The [Apache-2.0](LICENSE) open-source core supports exchange format 0.2 and includes JavaScript, TypeScript declarations, Python, JSON Schemas and the `slide-studio-sdk` CLI. You can generate files without an editor, model or server. The [optional MCP adapter](#optional-mcp-adapter) and its protocol dependencies ship separately.
+
+The 0.2.0 distribution uses GitHub attachments, not npm or PyPI.
+
+## Edit in Slide Studio
+
+<a href="https://www.mecury.co.uk/slide-studio/"><img align="right" src="docs/brand/slide-studio.png" width="56" alt="Slide Studio editor"></a>
+
+In a compatible build of [Slide Studio (意映工坊)](https://www.mecury.co.uk/slide-studio/), open `identity.sld`. Drag `identity-vote.sldasset` onto the canvas to insert a new native chart with its own worksheet. For headless import, see the [native bridge](docs/FORMAT.md#native-bridge).
+
+Both exchange formats are **unencrypted**. The SDK cannot decode protected files saved by the editor. Reopen those in Slide Studio or its matching native reader.
+
+### Speaker recordings · native app in development
+
+This is **not a feature of SDK 0.2.0**. Saving a recording with a native deck for the first time requires document format v176. Decks without recordings do not need an upgrade for this feature.
+
+Recording a new take keeps earlier takes intact. The app associates each AAC/M4A segment with a stable slide ID and a recording interval. In **A → B → A**, the two visits to A stay in order. When you select a take for the whole session, changing slides plays audio only from that take.
+
+| Native action | Personal history and recordings |
+| --- | --- |
+| Save or Save As | Preserved |
+| Preview-only or collaboration share | Excluded by default. Explicitly select what to include in a collaboration copy. |
+| Web or PDF export | Excluded |
+
+SDK 0.2.0 cannot read or write these protected fields. If the SDK rejects a file, **keep the original**. Do not lower its version or remove entries to make it open. See the [recording example and exchange limits](docs/FORMAT.md#native-recordings).
+
+### App picks
 
 <p align="center">
-  <a href="docs/previews/featured/en-geometry.png"><img src="docs/previews/featured/en-geometry.png" width="23%" alt="Circles: a compass over colored circles in a hands-on geometry class"></a>
-  <a href="docs/previews/featured/en-engineering.png"><img src="docs/previews/featured/en-engineering.png" width="23%" alt="Local first: an exploded isometric stack of three layers"></a>
-  <a href="docs/previews/featured/en-workshop.png"><img src="docs/previews/featured/en-workshop.png" width="23%" alt="Which way in? A red route on a folded map for a service design workshop"></a>
-  <a href="docs/previews/featured/en-analytics.png"><img src="docs/previews/featured/en-analytics.png" width="23%" alt="Traffic tides: violet and orange waves in an audience report"></a>
+  <a href="docs/previews/featured/en-geometry.png"><img src="docs/previews/featured/en-geometry.png" width="23.5%" alt="Circles: a compass over colored circles in a hands-on geometry class"></a>
+  <a href="docs/previews/featured/en-engineering.png"><img src="docs/previews/featured/en-engineering.png" width="23.5%" alt="Local first: an exploded isometric stack of three layers"></a>
+  <a href="docs/previews/featured/en-workshop.png"><img src="docs/previews/featured/en-workshop.png" width="23.5%" alt="Which way in? A red route on a folded map for a service design workshop"></a>
+  <a href="docs/previews/featured/en-analytics.png"><img src="docs/previews/featured/en-analytics.png" width="23.5%" alt="Traffic tides: violet and orange waves in an audience report"></a>
 </p>
+
+These four covers come from the native app’s geometry, isometric design, wayfinding and traffic templates. They use the app’s own layers, CC0 textures from Poly Haven and original line art. They are neither SDK renders nor previews of the four worksheet assets.
 
 Browse [templates](https://github.com/zhiluo20/slide-studio-releases/tree/main/templates) and [assets](https://github.com/zhiluo20/slide-studio-releases/tree/main/assets) for Slide Studio.
 
-## Quick start
+## From source
 
-Developers, researchers, educators, AI agents and creative tools can create and exchange presentations without embedding the Slide Studio editor. SDK **0.1** requires Node.js 20 or later. No dependencies to install.
+Use Node.js 20+ in a fresh [SDK checkout](https://github.com/zhiluo20/slide-studio-sdk). The [Python package](python/README.md) runs independently on Python 3.9+ with no third-party runtime dependencies. Install it with `python -m pip install ./python`. For offline use, put the extracted core’s `python/` directory on the Python import path instead.
 
 ```sh
-git clone https://github.com/zhiluo20/slide-studio-sdk.git
-cd slide-studio-sdk
+npm ci --ignore-scripts
+npm run check:schema
+npm run check:types
 npm test
 node bin/slide-studio-sdk.mjs demo sample.json
 node bin/slide-studio-sdk.mjs validate sample.json
@@ -129,11 +180,13 @@ node bin/slide-studio-sdk.mjs pack sample.json sample.sld
 node bin/slide-studio-sdk.mjs html sample.json preview.html
 ```
 
-Open `preview.html` locally in your browser; use arrow keys or the navigation buttons. `sample.sld` is an editable unencrypted exchange package compatible with the tested Slide Studio development reader. CLI output files are never overwritten. The npm registry package is not yet published.
+The CLI's [built-in demo](examples/demo.json) is a minimal two-slide deck. The tested Slide Studio development reader accepts its editable `sample.sld`. CLI commands never overwrite output files.
 
-The native round trip used a development CLI. GUI import and the App Store version have not been verified. The SDK cannot open encrypted editor documents.
+For a shorter example, run `node examples/harbor.mjs`. [Tidal Harbor](examples/harbor.mjs) creates `slides.sld`, `preview.html` and a separate `ports.sldasset` chart in a new `tidal-harbor/` directory. See the [cover](docs/previews/harbor-cover.png) and [data slide](docs/previews/harbor-visitors.png).
 
 ### JavaScript API
+
+The examples below use source-relative imports. After installing the core attachment, import from `@slidestudio/sdk` instead of `./src/index.mjs`.
 
 ```js
 import { createDeck, addText, addSlide, packSLD, renderHTML } from './src/index.mjs';
@@ -152,20 +205,94 @@ await writeFile('hello.sld', packSLD(deck), { flag: 'wx' });
 await writeFile('hello.html', renderHTML(deck), { flag: 'wx' });
 ```
 
-## Current capabilities
+## What travels in each file
 
-- JSON Schema and strict runtime validation for a versioned text-deck exchange profile.
-- JavaScript API, TypeScript declarations and CLI, without third-party dependencies.
-- Editable text boxes, uniform text styling, slide backgrounds, speaker notes, and transition metadata.
-- Standalone HTML preview (basic static rendering) and SHA-256-checked portable SLD generation.
-- A fully original example deck and automated validation; a local native CLI round-trip was verified.
+- **Document (`.sld`)**: editable text runs, padding, alignment, line height, embedded PNG/JPEG images, ten shape kinds, gradients and flowing mesh backgrounds, object order, notes, Morph matching and basic transition metadata. Use `setTextBoxLayout` for individual changes and `setSlidePaintOrder` with all object IDs, back to front.
+- **Reusable asset (`.sldasset`)**: one text box, vector shape, chart or worksheet, code animation, code component, 3D scene or gradient background. These [seven asset kinds](schemas/asset-v0.2.guide.json) are separate files, not extensions to the document JSON.
 
-### Roadmap
+### Add an image to a document
 
-Additional interchange features (images, shapes, diagrams, charts), React/HTML component adapter contracts, safe plugin integration, AI agent tools, richer playback and versioned interoperability fixtures. These are planned, not shipped. [Contributions](CONTRIBUTING.md) are welcome; avoid adding dependencies or creative resources without verifying rights and preserving notices.
+Pass the bytes of an image you intend to share, including its original metadata. The builder never opens a path or fetches a URL. Reusing the same display name and bytes reuses the image asset, not the object's identity. See [image limits](docs/FORMAT.md#embedded-still-images).
+
+```js
+import { readFile, writeFile } from 'node:fs/promises';
+import { addImage, createDeck, packSLD } from './src/index.mjs';
+
+const deck = createDeck('Photo');
+addImage(deck, deck.slides[0].id, await readFile('photo.jpg'), {
+  name: 'photo.jpg', x: 480, y: 180, width: 960, height: 720,
+});
+await writeFile('photo.sld', packSLD(deck), { flag: 'wx' });
+```
+
+### Author and inspect an asset
+
+```js
+import { writeFile } from 'node:fs/promises';
+import { createCodeAnimationAsset, packAsset, unpackAsset, toNativeOperation } from './src/index.mjs';
+
+const pulse = createCodeAnimationAsset({
+  title: 'Pulse',
+  markup: '<div class="badge">LIVE</div>',
+  stylesheet: '.badge{animation:pulse 1s infinite alternate}@keyframes pulse{to{opacity:.35}}',
+  transparentBackground: true,
+});
+const bytes = packAsset(pulse);
+await writeFile('pulse.sldasset', bytes, { flag: 'wx' });
+const { asset } = unpackAsset(bytes);
+console.log(toNativeOperation(asset, { slide: 'page-alias', x: 60, y: 60, width: 640, height: 360 }));
+```
+
+The printed operation is a proposal, not a document edit. If the requested style cannot fit in a single native operation, import the asset package instead. See [the native bridge and limitations](docs/FORMAT.md#native-bridge) for the tested commands and which metadata stays in the package.
+
+Use `nativeOperationReport(asset, { slide: 'page-alias' })` to list the metadata, slots and parameter labels the proposal omits. Use `compareAssets(asset, returnedAsset)` to check what actually changed after a round trip. [Animation credits](docs/FORMAT.md#animation-credits) explain how to preserve attribution without putting links into executable content.
+
+### Edit a chart without rebuilding its series by hand
+
+```sh
+node bin/slide-studio-sdk.mjs create-asset examples/chart-layout.json ports.sldasset
+node bin/slide-studio-sdk.mjs edit-chart-cells ports.sldasset examples/chart-edits.json revised.sldasset
+node bin/slide-studio-sdk.mjs unpack-asset revised.sldasset revised.json
+```
+
+The [edits](examples/chart-edits.json) rename a column, change 28 to 31 and mark a missing reading. The SDK rebuilds the plotted series and keeps the chart's explicit title and legend positions. Use `toNativeOperation` to propose a new chart or `toNativeChartEdit` to change cells or offsets on an existing one. See [worksheet editing](docs/FORMAT.md#editing-chart-cells) for the JS and Python APIs.
+
+## Local tools
+
+After installing the core attachment, run `node node_modules/@slidestudio/sdk/bin/slide-studio-sdk.mjs schema both`. From a source checkout, use the following commands:
+
+```sh
+node bin/slide-studio-sdk.mjs --help
+node bin/slide-studio-sdk.mjs schema both
+node bin/slide-studio-sdk.mjs inspect sample.sld
+node bin/slide-studio-sdk.mjs unpack sample.sld reopened.json
+node bin/slide-studio-sdk.mjs validate-asset pulse.sldasset
+node bin/slide-studio-sdk.mjs unpack-asset pulse.sldasset pulse.json
+node bin/slide-studio-sdk.mjs to-op pulse.sldasset page-alias
+node bin/slide-studio-sdk.mjs to-op pulse.sldasset page-alias --report
+```
+
+Use `schema document`, `schema asset` or `schema both` to read the local definitions. The JavaScript equivalent is `getJSONSchemas()`. The CLI accepts JSON on stdin where indicated by `-`. It does not execute authored code or apply operations to a live document.
+
+## Optional MCP adapter
+
+For Claude Code and other stdio clients, use the **separate adapter attachment** with Node.js 22.12+. Check `slidestudio-mcp-0.2.0.tgz` against the same `SHA256SUMS`. It bundles the matching core and runtime dependencies, so it can be installed on its own.
+
+```sh
+npm install --prefix . --offline --ignore-scripts --no-audit --no-fund ./slidestudio-mcp-0.2.0.tgz
+node node_modules/@slidestudio/mcp/bin/verify-stdio.mjs
+```
+
+The check uses a temporary workspace and no model. Installation never edits client settings. For manual Claude Code registration, see `adapters/mcp/README.md` in the source checkout or `node_modules/@slidestudio/mcp/README.md` after installing the adapter.
+
+## Verification and limits
+
+Run `npm run test:exchange` for JS/Python round trips. Set `STUDIO_SLD_BIN` to the matching native development CLI, then run `npm run test:conformance -- --python` to include the native reader and writer. See [verification](docs/FORMAT.md#verification) for the checks and device kit.
+
+Custom JavaScript or GLSL may show only a poster on iPad. Video, audio, editable SVG imports, arbitrary grouped layouts, component textures and full playback parity remain outside this profile. [Contributions](CONTRIBUTING.md) are welcome.
 
 ## License and attribution
 
-[Apache-2.0](LICENSE) applies to the independently developed SDK’s original materials. It does not relicense the separate proprietary Slide Studio editor or its assets. See [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md) for the creators and open projects that helped inspire the broader product, and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the SDK release boundary.
+[Apache-2.0](LICENSE) covers the SDK's original code. The npm manifest's `private: true` prevents accidental publication and does not change the license. The SDK and Slide Studio icons identify their respective projects only. The SDK license grants no rights to the proprietary editor, its assets or either project's marks.
 
-The two icons identify their respective projects. The SDK license does not grant rights to either project’s marks. See the [project notice](NOTICE) and retain the original credits and licenses when redistributing third-party materials.
+See the [project notice](NOTICE), [third-party licenses](THIRD_PARTY_NOTICES.md) and [acknowledgements](ACKNOWLEDGEMENTS.md). Keep the original attribution and licenses for any assets you distribute.
