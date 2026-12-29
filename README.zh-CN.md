@@ -18,7 +18,8 @@
   <a href="README.md">English</a> ·
   <a href="#离线生成两套样稿">运行示例</a> ·
   <a href="examples/featured.mjs">示例源码</a> ·
-  <a href="ACKNOWLEDGEMENTS.md">致谢</a>
+  <a href="ACKNOWLEDGEMENTS.md">致谢</a> ·
+  <a href="https://afdian.com/a/zhiluo20">在爱发点赞助作者</a>
 </p>
 
 <p align="center">

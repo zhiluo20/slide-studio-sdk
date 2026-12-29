@@ -18,7 +18,8 @@
   <a href="README.zh-CN.md">简体中文</a> ·
   <a href="#build-two-decks-offline">Quick start</a> ·
   <a href="examples/featured.mjs">Source</a> ·
-  <a href="ACKNOWLEDGEMENTS.md">Credits</a>
+  <a href="ACKNOWLEDGEMENTS.md">Credits</a> ·
+  <a href="https://afdian.com/a/zhiluo20">Sponsor the developer on Afdian</a>
 </p>
 
 <p align="center">
