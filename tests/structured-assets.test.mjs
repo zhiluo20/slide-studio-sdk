@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { ChartThemeSchema } from '../src/schemas.mjs';
 import {
   addShape, addText, AssetSchema, color, createChartAsset, createCodeAnimationAsset,
   createCodeComponentAsset, createDeck, createFlowingBackgroundAsset, createScene3DAsset,
@@ -64,7 +65,7 @@ test('all seven builders round-trip metadata and emit real single-operation name
   assert.equal(new Set(cases.map(([asset]) => asset.id)).size, 7);
   for (const [asset, kind, operation] of cases) {
     assert.equal(asset.kind, kind);
-    assert.equal(asset.schemaVersion, '0.2');
+    assert.equal(asset.schemaVersion, '0.3');
     for (const [key, value] of Object.entries(metadata)) assert.deepEqual(asset[key], value);
     const compiled = toNativeOperation(roundTrip(asset), { slide });
     assert.equal(compiled.op, operation);
@@ -414,7 +415,7 @@ test('native worksheet retains cached series and translates table, design and gr
   ]);
 });
 
-test('all eleven chart themes preserve explicit styling, including cleared colors and the no-theme case', () => {
+test('every chart theme preserves explicit styling, including cleared colors and the no-theme case', () => {
   const chartData = worksheetChart();
   const design = chartData.worksheet.design;
   design.kind = 'line';
@@ -423,10 +424,7 @@ test('all eleven chart themes preserve explicit styling, including cleared color
   design.colors = [color('#556688'), color('#995544', 0.7)];
   design.curve = 'smooth';
   design.transparentBackground = false;
-  for (const theme of [
-    'obsidianGlow', 'neonAurora', 'nordicGold', 'acidVolt', 'cyberRose', 'nebulaRidge',
-    'frostedCobalt', 'etherealAura', 'arcticVoxel', 'solarThermal', 'opticPrism', null,
-  ]) {
+  for (const theme of [...ChartThemeSchema.options, null]) {
     design.theme = theme;
     const asset = createChartAsset({ title: 'Custom', chartData });
     const { data } = toNativeOperation(roundTrip(asset), { slide });

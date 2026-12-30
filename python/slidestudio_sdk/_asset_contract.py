@@ -39,7 +39,30 @@ CHART_THEMES = (
     "arcticVoxel",
     "solarThermal",
     "opticPrism",
+    "clearGlass",
+    "frostedGlass",
 )
+GLASS_CHART_THEMES = ("clearGlass", "frostedGlass",)
+CHART_GLASS_FINISHES = ("engraved", "segmented", "shapeOnly",)
+ENGRAVED_CHART_KINDS = ("table", "column", "bar", "combo", "histogram", "pareto", "waterfall", "pie", "doughnut", "treemap", "sunburst", "funnel", "rose", "map", "area", "stream",)
+DETAILED_CHART_VERSION = 180
+CHART_APPEARANCE_BOUNDS = {
+    "bodyOpacity": (0, 1),
+    "barCornerRadius": (0, 40),
+}
+CHART_TICK_FLAGS = ("showXTicks", "showYTicks",)
+CHART_ELEMENT_LIMIT = 16384
+CHART_ELEMENT_ID_PATTERN = "^(?!__proto__$)[A-Za-z0-9._-]{1,112}$"
+CHART_ELEMENT_COLORS = ("color", "strokeColor",)
+CHART_ELEMENT_FLAGS = ("bold", "italic",)
+CHART_LINE_STYLES = ("solid", "dashed", "dotted",)
+CHART_ELEMENT_BOUNDS = {
+    "opacity": (0, 1),
+    "fontSize": (6, 100),
+    "lineWidth": (0, 15),
+    "scale": (0.25, 3),
+    "barCornerRadius": (0, 40),
+}
 CHART_LAYOUT_BOUNDS = {
     "titleOffsetX": (-1.5, 1.5),
     "titleOffsetY": (-1.5, 1.5),
@@ -118,7 +141,8 @@ NATIVE_OMITTED_FIELDS = {
         "title",
         "textItem.id",
         "textItem.morphID"
-    ]
+    ],
+    "react_reference": []
 }
 ANIMATION_LIMITS = {
     "author": 120,

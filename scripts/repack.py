@@ -17,6 +17,10 @@ def main():
             restored = sdk.unpack_asset(sdk.pack_asset(chart))[1]
             if restored["chartData"] != case["chartData"]:
                 raise ValueError("Python chart round trip changed the native worksheet")
+            if "effectiveFinish" in case:
+                design = restored["chartData"]["worksheet"]["design"]
+                if sdk.effective_glass_finish(design) != case["effectiveFinish"]:
+                    raise ValueError("Glass finish resolution differs between JavaScript and Python")
             operations.append(sdk.to_native_operation(restored, case["slide"], **case["frame"]))
         print(json.dumps(operations, allow_nan=False))
         return

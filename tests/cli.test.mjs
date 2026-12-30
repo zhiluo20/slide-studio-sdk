@@ -57,6 +57,44 @@ test('CLI creates attributed animations and previews omissions only on request',
   run(['pack-asset', '-', 'invalid.sldasset'], JSON.stringify({ ...asset, ...sample.input }), /stylesheet/);
 });
 
+test('CLI creates editable worksheet charts with glass, tick and corner settings', async context => {
+  const { root, run } = await workspace(context);
+  const spec = JSON.parse(await readFile(new URL('../examples/chart-layout.json', import.meta.url), 'utf8'));
+  const data = spec.chartData;
+  Object.assign(data.worksheet.design, {
+    kind: 'column', theme: 'clearGlass', glassFinish: 'engraved',
+    bodyOpacity: 0, showXTicks: false, showYTicks: true, barCornerRadius: null,
+    elementStyles: { 'column.dataMark.0.0': { barCornerRadius: 0, opacity: 0.6 } },
+  });
+  const input = { slides: [{ title: 'Columns', charts: [{ data, x: 0 }], texts: [{ text: 'Overlay' }] }] };
+  run(['create-deck', '-', 'columns.sld'], JSON.stringify(input));
+  const { document, manifest } = unpackSLD(await readFile(join(root, 'columns.sld')));
+  assert.equal(manifest.formatVersion, 180);
+  assert.deepEqual(document.slides[0].chartItems[0].data, data);
+  assert.equal(JSON.parse(run(['inspect', 'columns.sld'])).slides[0].chartCount, 1);
+  data.worksheet.design.glassFinish = 'segmented';
+  run(['create-asset', '-', 'segmented.sldasset'], JSON.stringify(spec));
+  const proposal = JSON.parse(run(['to-op', 'segmented.sldasset', 'first']));
+  assert.equal(proposal.data.design.glassFinish, 'segmented');
+  data.worksheet.design.kind = 'pie';
+  data.worksheet.design.glassFinish = 'shapeOnly';
+  run(['create-asset', '-', 'pie.sldasset'], JSON.stringify(spec));
+  const pie = JSON.parse(run(['to-op', 'pie.sldasset', 'first']));
+  assert.equal(pie.data.design.glassFinish, 'shapeOnly');
+  assert.equal(pie.data.design.bodyOpacity, 0);
+  assert.equal(pie.data.design.showXTicks, false);
+  run(['create-deck', '-', 'pie.sld'], JSON.stringify(input));
+  const stored = unpackSLD(await readFile(join(root, 'pie.sld')));
+  assert.equal(stored.document.slides[0].chartItems[0].data.worksheet.design.glassFinish, 'shapeOnly');
+  data.worksheet.design.elementStyles['column.dataMark.0.0'].glassFinish = 'engraved';
+  run(['create-asset', '-', 'bad.sldasset'], JSON.stringify(spec), /./);
+  await assert.rejects(access(join(root, 'bad.sldasset')), { code: 'ENOENT' });
+  delete data.worksheet.design.elementStyles['column.dataMark.0.0'].glassFinish;
+  data.worksheet.design.elementStyles['column.dataMark.0.0'].barCornerRadius = null;
+  run(['create-deck', '-', 'invalid.sld'], JSON.stringify(input), /./);
+  await assert.rejects(access(join(root, 'invalid.sld')), { code: 'ENOENT' });
+});
+
 test('CLI embeds local image data below other objects and rejects paths or altered base64', async context => {
   const { root, run } = await workspace(context);
   const images = [{ name: 'pixel.png', bytes: pixelPNG }, { name: 'sample.jpg', bytes: colorJPEG }];

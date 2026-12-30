@@ -9,10 +9,22 @@ import {
   CANVAS,
   SCHEMA_VERSION,
   ASSET_SCHEMA_VERSION,
+  ASSET_PAYLOAD_LIMIT,
+  AssetVersionSchema,
   NATIVE_ASSET_SIZES,
   NATIVE_OMITTED_FIELDS,
   ChartCellEditsSchema,
   ChartEditSchema,
+  ChartOptionsSchema,
+  ChartDataSchema,
+  ChartDesignSchema,
+  GLASS_CHART_THEMES,
+  ENGRAVED_CHART_KINDS,
+  ChartElementIDSchema,
+  ChartElementStyleSchema,
+  DETAILED_CHART_VERSION,
+  usesDetailedChartAppearance,
+  defaultSlideObjects,
   worksheetCache,
   DocumentSchema,
   AssetSchema,
@@ -125,10 +137,17 @@ export function validateDocument(doc) {
   return doc;
 }
 
+const DASHED_TEXT_BORDER_VERSION = 177;
+
 export function resolveFormatVersion(doc) {
   validateDocument(doc);
   const { slides } = doc;
+  const charts = slides.flatMap(slide => slide.chartItems ?? []);
+  const worksheets = charts.map(chart => chart.data.worksheet).filter(Boolean);
+  if (worksheets.some(sheet => usesDetailedChartAppearance(sheet.design))) return DETAILED_CHART_VERSION;
   const texts = slides.flatMap((slide) => slide.items);
+  if (texts.some((item) => item.boxStyle?.borderDash !== undefined)) return DASHED_TEXT_BORDER_VERSION;
+  if (worksheets.length) return 169;
   const shapes = slides.flatMap((slide) => slide.shapeItems ?? []);
   const anyStyle = (matches) => texts.some((item) =>
     (item.boxStyle?.typingStyle && matches(item.boxStyle.typingStyle)) ||
@@ -145,9 +164,11 @@ export function resolveFormatVersion(doc) {
   if (shapes.some((shape) => shape.style.gradient?.axis !== undefined)) return 87;
   if (shapes.some((shape) => shape.style.gradient !== undefined)) return 85;
   if (shapes.some((shape) => shape.cornerRadius !== undefined)) return 75;
+  if (charts.some(chart => chart.data.palette !== undefined || chart.keepsOriginalPalette !== undefined)) return 39;
   if (slides.some((slide) => slide.backgroundColor !== undefined) ||
       texts.some((item) => item.boxStyle !== undefined) ||
       anyStyle((style) => !['system', 'serif', 'monospaced'].includes(style.typeface))) return 28;
+  if (charts.length) return 21;
   if (texts.some((item) => item.textRuns !== undefined)) return 7;
   if (shapes.length > 0) return 6;
   if (slides.some((slide) => slide.layerOrder !== undefined || slide.mediaItems?.some((item) => item.rotationDegrees)) ||
@@ -199,7 +220,7 @@ function validateSlideUpdate(deck, slide, updated) {
 }
 
 function defaultPaintOrder(slide) {
-  return [...(slide.mediaItems ?? []), ...(slide.shapeItems ?? []), ...slide.items].map((item) => item.id);
+  return defaultSlideObjects(slide).map(item => item.id);
 }
 
 export function getSlidePaintOrder(slide) {
@@ -306,6 +327,7 @@ const layoutOptions = z.strictObject({
   background: colorInput.optional(),
   border: colorInput.optional(),
   borderWidth: boxFields.borderWidth.optional(),
+  borderDash: boxFields.borderDash,
 });
 const layoutChanges = layoutOptions.extend({
   contentLayout: layoutOptions.shape.contentLayout.nullable(),
@@ -313,6 +335,7 @@ const layoutChanges = layoutOptions.extend({
   balancedWrap: boxFields.balancedWrap.nullable(),
   background: colorInput.nullish(),
   border: colorInput.nullish(),
+  borderDash: boxFields.borderDash.nullable(),
 });
 const runOptions = boxFields.typingStyle.unwrap().omit({ foreground: true }).partial().extend({
   color: colorInput.optional(),
@@ -374,6 +397,11 @@ function editedBoxStyle(original, changes) {
     if (style.borderWidth === 0) style.borderWidth = 2;
   }
   if (changes.borderWidth !== undefined) style.borderWidth = changes.borderWidth;
+  if (changes.borderDash === null || (style.borderWidth === 0 && changes.borderDash === undefined)) {
+    delete style.borderDash;
+  } else if (changes.borderDash !== undefined) {
+    style.borderDash = changes.borderDash;
+  }
   if (style.borderWidth === 0) delete style.border;
   if (style.alignment === 'left' && style.borderWidth === 0 && Object.keys(style).length === 2) return undefined;
   return style;
@@ -476,11 +504,64 @@ export function addShape(deck, slideId, kind = 'roundedRectangle', options = {})
     ...(settings.rotationDegrees ? { rotationDegrees: settings.rotationDegrees } : {}),
   };
   const updated = { ...slide, shapeItems: [...(slide.shapeItems ?? []), shape] };
-  if (slide.layerOrder || slide.items.length) updated.layerOrder = [...getSlidePaintOrder(slide), shape.id];
+  if (slide.layerOrder || slide.items.length || slide.chartItems?.length) {
+    updated.layerOrder = [...getSlidePaintOrder(slide), shape.id];
+  }
   validateSlideUpdate(deck, slide, updated);
   slide.shapeItems = updated.shapeItems;
   if (updated.layerOrder) slide.layerOrder = updated.layerOrder;
   return shape;
+}
+
+const glassSettings = z.object({
+  kind: ChartDesignSchema.shape.kind,
+  theme: ChartDesignSchema.shape.theme,
+  glassFinish: ChartDesignSchema.shape.glassFinish,
+});
+
+export function effectiveGlassFinish(design) {
+  const { kind, theme, glassFinish } = parseInput(glassSettings, design);
+  if (glassFinish != null) return glassFinish;
+  return GLASS_CHART_THEMES.includes(theme) && ENGRAVED_CHART_KINDS.includes(kind) ? 'engraved' : 'segmented';
+}
+
+export function setElementStyle(design, style, elementID) {
+  parseInput(ChartElementIDSchema, elementID);
+  const styles = parseInput(ChartDesignSchema, design).elementStyles ?? {};
+  const empty = style && typeof style === 'object' &&
+    (Object.getPrototypeOf(style) === Object.prototype || Object.getPrototypeOf(style) === null) &&
+    Object.keys(style).length === 0;
+  if (style === null || empty) {
+    delete styles[elementID];
+  } else {
+    styles[elementID] = parseInput(ChartElementStyleSchema, style);
+    parseInput(ChartDesignSchema.shape.elementStyles, styles);
+  }
+  if (Object.keys(styles).length) design.elementStyles = styles;
+  else delete design.elementStyles;
+  return design;
+}
+
+export function addChart(deck, slideId, data, options = {}) {
+  const slide = requireSlide(deck, slideId);
+  const settings = parseInput(ChartOptionsSchema, options);
+  const item = {
+    id: id(),
+    matchID: settings.matchID ?? id(),
+    data: parseInput(ChartDataSchema, data),
+    x: settings.x ?? 410,
+    y: settings.y ?? 200,
+    width: settings.width ?? 1100,
+    height: settings.height ?? 650,
+  };
+  if (settings.rotationDegrees) item.rotationDegrees = settings.rotationDegrees;
+  if (settings.keepsOriginalPalette !== undefined) item.keepsOriginalPalette = settings.keepsOriginalPalette;
+  const updated = { ...slide, chartItems: [...(slide.chartItems ?? []), item] };
+  if (slide.layerOrder || slide.items.length) updated.layerOrder = [...getSlidePaintOrder(slide), item.id];
+  validateSlideUpdate(deck, slide, updated);
+  slide.chartItems = updated.chartItems;
+  if (updated.layerOrder) slide.layerOrder = updated.layerOrder;
+  return item;
 }
 
 const imageOptions = z.strictObject({
@@ -691,12 +772,29 @@ function renderRun(run) {
   return `<span style="${rules.join(';')}">${escapeHTML(run.text)}</span>`;
 }
 
+const dashLengths = { shortDash: [3, 2], longDash: [8, 3], dotted: [1, 2], dashDot: [5, 2, 1, 2] };
+
+function renderDashedBorder({ width, height, boxStyle }) {
+  const { border, borderDash, borderWidth } = boxStyle;
+  const spacing = dashLengths[borderDash].map((length) => length * borderWidth).join(' ');
+  const inset = borderWidth / 2;
+  let path;
+  if (borderWidth < Math.min(width, height)) {
+    path = `M${inset} ${inset}H${width - inset}V${height - inset}H${inset}Z`;
+  } else {
+    path = width >= height ? `M0 ${height / 2}H${width}` : `M${width / 2} 0V${height}`;
+  }
+  return `<svg aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none" ` +
+    `viewBox="0 0 ${width} ${height}" preserveAspectRatio="none"><path fill="none" d="${path}" ` +
+    `stroke="${border ? cssColor(border) : '#fff'}" stroke-width="${borderWidth}" stroke-dasharray="${spacing}"/></svg>`;
+}
+
 function renderText(item) {
   const box = item.boxStyle ?? {};
   const layout = box.contentLayout;
   const rules = [cssFrame(item), `font-size:${cssLength(item.fontSize)}`, `text-align:${box.alignment ?? 'left'}`];
   if (box.background) rules.push(`background-color:${cssColor(box.background)}`);
-  if (box.borderWidth > 0) {
+  if (box.borderWidth > 0 && !box.borderDash) {
     rules.push(`box-shadow:inset 0 0 0 ${cssLength(box.borderWidth)} ${box.border ? cssColor(box.border) : '#fff'}`);
   }
   if (box.lineHeight) {
@@ -713,6 +811,7 @@ function renderText(item) {
   if (box.balancedWrap) lines.push('text-wrap:balance');
   const content = item.textRuns ? item.textRuns.map(renderRun).join('') : escapeHTML(item.text);
   return `<div class="text" data-id="${item.id}" style="${rules.join(';')}">` +
+    (box.borderDash ? renderDashedBorder(item) : '') +
     `<div class="text-rect" style="inset:${inset}"><div style="${lines.join(';')}">${content}</div></div></div>`;
 }
 
@@ -723,6 +822,22 @@ function renderImage(item, image) {
     return `<div ${frame} role="img" aria-label="${label}" style="${cssFrame(item)};background-image:var(--image-${image.index})"></div>`;
   }
   return `<img ${frame} alt="${label}" src="${image.source}" style="${cssFrame(item)}">`;
+}
+
+function renderChartData(item) {
+  const { title, unit, worksheet, categories, series } = item.data;
+  const heading = [title, unit].filter(Boolean).join(' · ');
+  const rows = worksheet?.design.kind === 'table' ? worksheet.cells : [
+    ['', ...series.map(entry => entry.name)],
+    ...categories.map((category, index) => [category, ...series.map(entry => {
+      if (entry.missing?.includes(index)) return '—';
+      return [entry.x?.[index], entry.values[index], entry.sizes?.[index]]
+        .filter(value => value !== undefined).join(', ');
+    })]),
+  ];
+  const content = rows.map(row => '<tr>' + row.map(cell => '<td>' + escapeHTML(cell) + '</td>').join('') + '</tr>');
+  return `<div class="chart-data" data-id="${item.id}" style="${cssFrame(item)}"><table>` +
+    `<caption>${escapeHTML(heading)}</caption><tbody>${content.join('')}</tbody></table></div>`;
 }
 
 export function renderHTML(doc) {
@@ -747,6 +862,7 @@ export function renderHTML(doc) {
         objects.set(item.id.toLowerCase(), renderImage(item, images.get(item.assetID.toLowerCase())));
       }
       for (const shape of slide.shapeItems ?? []) objects.set(shape.id.toLowerCase(), renderShape(shape));
+      for (const chart of slide.chartItems ?? []) objects.set(chart.id.toLowerCase(), renderChartData(chart));
       for (const item of slide.items) objects.set(item.id.toLowerCase(), renderText(item));
       const content = getSlidePaintOrder(slide).map((objectID) => objects.get(objectID.toLowerCase())).join('');
       return `<section class="slide${index === 0 ? ' active' : ''}" aria-label="${escapeHTML(slide.title)}" style="${background}">${content}</section>`;
@@ -764,6 +880,9 @@ export function renderHTML(doc) {
     (sharedImages ? `:root{${sharedImages}}` : '') +
     '.image{position:absolute;object-fit:contain;background-size:contain;background-repeat:no-repeat;background-position:center}' +
     '.shape{position:absolute;box-sizing:border-box}' +
+    '.chart-data{position:absolute;overflow:auto;color:#202124;background:#fff;font-size:1.1cqw}' +
+    '.chart-data table{border-collapse:collapse;width:100%}.chart-data caption{font-weight:600}' +
+    '.chart-data td,.chart-data caption{padding:.4em;border-bottom:1px solid #ddd;text-align:start}' +
     '.text{position:absolute;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.13;color:#202124}' +
     '.text-rect{position:absolute;overflow:hidden;display:flex;flex-direction:column}' +
     'nav{position:fixed;bottom:8px;display:flex;align-items:center;gap:12px}' +
@@ -778,7 +897,7 @@ export function renderHTML(doc) {
 
 const MEBIBYTE = 1024 * 1024;
 const MANIFEST_LIMIT = 16 * 1024;
-const NATIVE_FORMAT_MAX = 173;
+const LEGACY_FORMAT_MAX = 173;
 const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
 
 function readPackage(bytes, manifestName, payloadName, payloadLimit, archiveLimit) {
@@ -845,12 +964,18 @@ export function unpackSLD(archiveBytes) {
   const { manifest, payload } = readPackage(archiveBytes, 'manifest.json', 'document.json', 6 * MEBIBYTE, 8 * MEBIBYTE);
   if (manifest?.format !== 'studio.slide.document' || manifest.document !== 'document.json' ||
       !Number.isInteger(manifest.formatVersion) || manifest.formatVersion < 1 ||
-      manifest.formatVersion > NATIVE_FORMAT_MAX || Object.keys(manifest).length !== 4) {
+      (manifest.formatVersion > LEGACY_FORMAT_MAX &&
+        ![DASHED_TEXT_BORDER_VERSION, DETAILED_CHART_VERSION].includes(manifest.formatVersion)) ||
+      Object.keys(manifest).length !== 4) {
     throw new TypeError('unpackSLD: invalid manifest format');
   }
   const document = readPayload(payload, manifest.documentSHA256);
-  if (resolveFormatVersion(document) > manifest.formatVersion) {
+  const required = resolveFormatVersion(document);
+  if (required > manifest.formatVersion) {
     throw new TypeError('unpackSLD: formatVersion too low for document features');
+  }
+  if (manifest.formatVersion > LEGACY_FORMAT_MAX && required !== manifest.formatVersion) {
+    throw new TypeError('unpackSLD: formatVersion does not match the document features');
   }
   return { manifest, document };
 }
@@ -867,6 +992,7 @@ export function inspectSLD(archiveBytes) {
       title: slide.title,
       textCount: slide.items.length,
       shapeCount: slide.shapeItems?.length ?? 0,
+      chartCount: slide.chartItems?.length ?? 0,
       imageCount: slide.mediaItems?.length ?? 0,
       hasBackgroundColor: slide.backgroundColor !== undefined,
       hasBackgroundGradient: slide.backgroundGradient !== undefined,
@@ -877,7 +1003,7 @@ export function inspectSLD(archiveBytes) {
 }
 
 // ============================================================================
-// Layer 2: Structured AI Asset / Component Contract (.sldasset v0.2)
+// Layer 2: Structured AI Asset / Component Contract (.sldasset)
 // ============================================================================
 
 export function validateAsset(asset) {
@@ -893,6 +1019,16 @@ export function validateAsset(asset) {
   return parsed.data;
 }
 
+function createAsset(kind, input) {
+  if (Object.hasOwn(input, 'schemaVersion') && input.schemaVersion !== ASSET_SCHEMA_VERSION) {
+    throw new TypeError(`schemaVersion: new assets require ${ASSET_SCHEMA_VERSION}`);
+  }
+  if (Object.hasOwn(input, 'kind') && input.kind !== kind) {
+    throw new TypeError('kind: expected ' + kind);
+  }
+  return validateAsset({ ...input, schemaVersion: ASSET_SCHEMA_VERSION, id: id(), kind });
+}
+
 export function createCodeComponentAsset({
   title,
   language = 'javascript',
@@ -906,11 +1042,8 @@ export function createCodeComponentAsset({
   recommendedSize,
   ...extra
 }) {
-  return validateAsset({
+  return createAsset('code_component', {
     ...extra,
-    schemaVersion: ASSET_SCHEMA_VERSION,
-    id: id(),
-    kind: 'code_component',
     title,
     language,
     source,
@@ -938,11 +1071,8 @@ export function createCodeAnimationAsset({
   recommendedSize,
   ...extra
 }) {
-  return validateAsset(prepareAnimation({
+  return createAsset('code_animation', prepareAnimation({
     ...extra,
-    schemaVersion: ASSET_SCHEMA_VERSION,
-    id: id(),
-    kind: 'code_animation',
     title,
     markup,
     stylesheet,
@@ -971,11 +1101,8 @@ export function createScene3DAsset({
   recommendedSize,
   ...extra
 }) {
-  return validateAsset({
+  return createAsset('scene_3d', {
     ...extra,
-    schemaVersion: ASSET_SCHEMA_VERSION,
-    id: id(),
-    kind: 'scene_3d',
     title,
     nodes,
     allowsOrbit,
@@ -1001,11 +1128,8 @@ export function createFlowingBackgroundAsset({
   recommendedSize,
   ...extra
 }) {
-  return validateAsset({
+  return createAsset('flowing_background', {
     ...extra,
-    schemaVersion: ASSET_SCHEMA_VERSION,
-    id: id(),
-    kind: 'flowing_background',
     title,
     gradient,
     ...(description !== undefined ? { description } : {}),
@@ -1017,15 +1141,19 @@ export function createFlowingBackgroundAsset({
 }
 
 export function createTextAsset(input) {
-  return validateAsset({ ...input, schemaVersion: ASSET_SCHEMA_VERSION, id: id(), kind: 'text' });
+  return createAsset('text', input);
 }
 
 export function createShapeAsset(input) {
-  return validateAsset({ ...input, schemaVersion: ASSET_SCHEMA_VERSION, id: id(), kind: 'shape' });
+  return createAsset('shape', input);
 }
 
 export function createChartAsset(input) {
-  return validateAsset({ ...input, schemaVersion: ASSET_SCHEMA_VERSION, id: id(), kind: 'chart' });
+  return createAsset('chart', input);
+}
+
+export function createReactReferenceAsset(input) {
+  return createAsset('react_reference', input);
 }
 
 function editableChart(asset) {
@@ -1060,18 +1188,19 @@ export function setChartCells(asset, changes) {
 
 export function toNativeChartEdit(asset, options) {
   const updated = editableChart(asset);
-  const { slide, object, cells, offsets } = parseInput(ChartEditSchema, options);
+  const { slide, object, cells, offsets, design } = parseInput(ChartEditSchema, options);
   const changes = {};
   if (cells) {
     applyChartCells(updated.chartData, cells);
     changes.grid = cells.map(({ row, column, value }) => ({ action: 'setCell', row: row + 1, column: column + 1, value }));
   }
-  if (offsets) {
-    changes.design = definedFields(offsets);
-    if (!Object.keys(changes.design).length) throw new TypeError('Expected at least one chart offset');
+  if (offsets || design) {
+    if (offsets && !Object.keys(definedFields(offsets)).length) throw new TypeError('Expected at least one chart offset');
+    if (design && !Object.keys(definedFields(design)).length) throw new TypeError('Expected at least one design change');
+    changes.design = definedFields({ ...offsets, ...design });
     Object.assign(updated.chartData.worksheet.design, changes.design);
   }
-  if (!cells && !offsets) throw new TypeError('Expected chart cells or offsets');
+  if (!cells && !changes.design) throw new TypeError('Expected chart cells, offsets or design changes');
   assetPayload(updated);
   const operation = { op: 'setChartData', slide, object, changes };
   if (Buffer.byteLength(JSON.stringify(operation)) > MEBIBYTE) {
@@ -1083,7 +1212,7 @@ export function toNativeChartEdit(asset, options) {
 function assetPayload(asset) {
   const valid = validateAsset(asset);
   const bytes = Buffer.from(JSON.stringify(valid), 'utf8');
-  if (bytes.byteLength > 2 * MEBIBYTE) {
+  if (bytes.byteLength > ASSET_PAYLOAD_LIMIT) {
     throw new TypeError('packAsset: asset exceeds 2 MiB limit');
   }
   return { valid, bytes };
@@ -1094,7 +1223,7 @@ export function packAsset(asset) {
   const manifest = Buffer.from(
     JSON.stringify({
       format: 'studio.slide.asset',
-      schemaVersion: ASSET_SCHEMA_VERSION,
+      schemaVersion: valid.schemaVersion,
       kind: valid.kind,
       asset: 'asset.json',
       assetSHA256: createHash('sha256').update(bytes).digest('hex'),
@@ -1112,12 +1241,13 @@ export function packAsset(asset) {
 }
 
 export function unpackAsset(archiveBytes) {
-  const { manifest, payload } = readPackage(archiveBytes, 'asset-manifest.json', 'asset.json', 2 * MEBIBYTE, 4 * MEBIBYTE);
+  const { manifest, payload } = readPackage(archiveBytes, 'asset-manifest.json', 'asset.json', ASSET_PAYLOAD_LIMIT, 4 * MEBIBYTE);
   if (manifest?.format !== 'studio.slide.asset' || manifest.asset !== 'asset.json' ||
-      manifest.schemaVersion !== ASSET_SCHEMA_VERSION || Object.keys(manifest).length !== 5) {
+      !AssetVersionSchema.safeParse(manifest.schemaVersion).success || Object.keys(manifest).length !== 5) {
     throw new TypeError('unpackAsset: invalid asset manifest format');
   }
   const asset = validateAsset(readPayload(payload, manifest.assetSHA256));
+  if (asset.schemaVersion !== manifest.schemaVersion) throw new TypeError('unpackAsset: manifest schemaVersion mismatch');
   if (asset.kind !== manifest.kind) throw new TypeError('unpackAsset: manifest kind mismatch');
   return { manifest, asset };
 }
@@ -1143,6 +1273,7 @@ function nativeHexColor(color, operation, field) {
 }
 
 function nativeTextStyle(item) {
+  if (item.boxStyle?.borderDash !== undefined) requireAssetImport('addText', 'textItem.boxStyle.borderDash');
   if (!item.text) requireAssetImport('addText', 'textItem.text', 'empty text boxes');
   if (item.rotationDegrees) requireAssetImport('addText', 'textItem.rotationDegrees');
   if (item.themeInk && item.themeInk !== 'foreground') requireAssetImport('addText', 'textItem.themeInk');
@@ -1314,6 +1445,7 @@ export function compareAssets(original, returned) {
 }
 
 function compileNativeOperation(valid, options) {
+  if (valid.kind === 'react_reference') requireAssetImport('react_reference', 'reactReference');
   const slide = options?.slide;
   if (typeof slide !== 'string' || !slide.trim() || slide !== slide.trim()) {
     throw new TypeError('toNativeOperation: options.slide (slide UUID or alias) is required');
@@ -1417,13 +1549,13 @@ function compileNativeOperation(valid, options) {
 export function getJSONSchemas() {
   return {
     document: {
-      $id: 'https://www.mecury.co.uk/slide-studio/sdk/schemas/document-v0.2.schema.json',
-      title: 'Slide Studio exchange profile 0.2',
+      $id: `https://www.mecury.co.uk/slide-studio/sdk/schemas/document-v${SCHEMA_VERSION}.schema.json`,
+      title: `Slide Studio exchange profile ${SCHEMA_VERSION}`,
       ...z.toJSONSchema(DocumentSchema, { target: 'draft-2020-12', io: 'input' }),
     },
     asset: {
-      $id: 'https://www.mecury.co.uk/slide-studio/sdk/schemas/asset-v0.2.schema.json',
-      title: 'Slide Studio structured AI asset contract 0.2',
+      $id: `https://www.mecury.co.uk/slide-studio/sdk/schemas/asset-v${ASSET_SCHEMA_VERSION}.schema.json`,
+      title: `Slide Studio structured AI asset contract ${ASSET_SCHEMA_VERSION}`,
       ...z.toJSONSchema(AssetSchema, { target: 'draft-2020-12', io: 'input' }),
     },
   };

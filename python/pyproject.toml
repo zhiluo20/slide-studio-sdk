@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "slidestudio-sdk"
-version = "0.2.0"
+version = "0.3.0"
 description = "Open Python SDK for creating portable, editable Slide Studio presentations (.sld) and structured AI assets (.sldasset)"
 readme = "README.md"
 license = { text = "Apache-2.0" }

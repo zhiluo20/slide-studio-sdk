@@ -8,10 +8,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import {
-  addSlide, nativeOperationReport, packSLD, packAsset, setChartCells, unpackAsset, toNativeChartEdit, toNativeOperation,
+  addChart, nativeOperationReport, packSLD, packAsset, setChartCells, unpackAsset, unpackSLD, toNativeChartEdit, toNativeOperation,
 } from '../src/index.mjs';
-import { ChartLayoutOffsetsSchema, ChartThemeSchema } from '../src/schemas.mjs';
-import { chartEdits, chartLayoutFixture, exchangeFixtures } from './exchange-fixtures.mjs';
+import { ChartLayoutOffsetsSchema } from '../src/schemas.mjs';
+import { appendChartMatrix, chartAppearance, chartEdits, chartLayoutFixture, exchangeFixtures } from './exchange-fixtures.mjs';
 import { imageDeck } from './image-fixtures.mjs';
 import { pythonChartEdit, pythonChartMatrix, pythonOperation, repackInPython } from './python-bridge.mjs';
 
@@ -356,43 +356,67 @@ async function exerciseChartLayout(source, sourceRevision, originalPage) {
   console.log('PASS native chart layout re-edit: zero, fractional offsets, theme, colors and transparency');
 }
 
-async function exerciseChartThemes() {
-  const kinds = ['radialGauge', 'rose', 'ridge', 'voxel3D', 'auraQuadrant', 'stream'];
-  const matrix = structuredClone(deck);
-  const operations = [];
-  const expected = [];
-  const template = chartLayoutFixture();
-  for (const theme of ChartThemeSchema.options) {
-    for (const transparentBackground of [false, true]) {
-      const page = addSlide(matrix, theme + (transparentBackground ? ' transparent' : ' opaque'));
-      for (const [index, kind] of kinds.entries()) {
-        const asset = structuredClone(template);
-        const { worksheet, series } = asset.chartData;
-        Object.assign(worksheet.design, { kind, theme, transparentBackground });
-        if (kind === 'auraQuadrant') {
-          const weights = [52, 78, 44, 64];
-          worksheet.cells[0].push('权重');
-          weights.forEach((weight, row) => worksheet.cells[row + 1].push(String(weight)));
-          worksheet.plottedColumns.push(3);
-          series.push({ name: '权重', column: 3, values: weights });
-        }
-        operations.push(toNativeOperation(asset, {
-          slide: page.id, x: 60 + index % 3 * 610, y: 72 + Math.floor(index / 3) * 480, width: 580, height: 420,
-        }));
-        expected.push(asset.chartData);
-      }
+async function exerciseChartAppearance() {
+  const asset = chartLayoutFixture();
+  const design = asset.chartData.worksheet.design;
+  Object.assign(design, { kind: 'column', theme: 'frostedGlass', glassFinish: 'engraved', ...chartAppearance('column', false) });
+  const document = structuredClone(deck);
+  const chart = addChart(document, destination.id, asset.chartData);
+  const input = join(work, 'chart-appearance.sld');
+  const packed = packSLD(document);
+  assert.equal(unpackSLD(packed).manifest.formatVersion, 180);
+  await writeFile(input, packed, { flag: 'wx' });
+  let source = python ? await repackInPython(input) : input;
+  const original = await decode(source, 'chart-appearance-input');
+  assert.deepEqual(original.slides[1].chartItems, [chart]);
+  const updates = [
+    ['square', { glassFinish: 'segmented', barCornerRadius: 0, bodyOpacity: 0, showXTicks: false, showYTicks: true,
+      elementStyles: { 'column.dataMark.0.0': { barCornerRadius: 12.5, lineWidth: 0 } } }],
+    ['engraved', { glassFinish: 'engraved' }],
+    ['shape-only', { glassFinish: 'shapeOnly' }],
+    ['reset', { glassFinish: null, barCornerRadius: null, bodyOpacity: null, showXTicks: null, showYTicks: null, elementStyles: null }],
+  ];
+  for (const [name, patch] of updates) {
+    const proposal = toNativeChartEdit(asset, { slide: destination.id, object: chart.id, design: patch });
+    const { baseRevision } = JSON.parse(await native('context', source));
+    const result = await apply(source, baseRevision, [proposal], 'chart-appearance-' + name);
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === null) delete design[key];
+      else design[key] = value;
     }
+    assert.deepEqual(result.slide.chartItems, [{ ...chart, data: asset.chartData }], name);
+    if (patch.glassFinish === 'shapeOnly') {
+      const exported = join(work, 'chart-appearance-shape-only.sldasset');
+      await native('export-asset', result.output, destination.id, chart.id, exported);
+      const archive = python ? await repackInPython(exported) : exported;
+      const restored = unpackAsset(await readFile(archive)).asset;
+      assert.equal(restored.schemaVersion, '0.3');
+      assert.deepEqual(restored.chartData, asset.chartData, 'shapeOnly export');
+    }
+    source = result.output;
   }
+  console.log('PASS native v180 worksheet, glass finish switches, square corners, local overrides and restoring defaults');
+}
+
+async function exerciseChartThemes() {
+  const matrix = structuredClone(deck);
+  const { cases: expected, count } = appendChartMatrix(matrix);
+  const operations = expected.map(({ asset, slide, frame }) => toNativeOperation(asset, { slide, ...frame }));
+  assert.equal(operations.length, count);
+  const saved = expected.map(({ asset }) => {
+    const data = structuredClone(asset.chartData);
+    if (data.worksheet.design.glassFinish === null) delete data.worksheet.design.glassFinish;
+    return data;
+  });
   const input = join(work, 'theme-matrix.sld');
   await writeFile(input, packSLD(matrix));
   const { baseRevision } = JSON.parse(await native('context', input));
   const { slides } = await apply(input, baseRevision, operations, 'theme-matrix-applied');
   const actual = slides.slice(deck.slides.length).flatMap(page => page.chartItems.map(item => item.data));
-  assert.equal(expected.length, 132);
-  assert.equal(actual.length, expected.length);
+  assert.equal(actual.length, count);
   const cases = actual.map((chartData, index) => {
-    assert.deepEqual(chartData, expected[index], 'chart matrix index ' + index);
-    const restored = unpackAsset(packAsset({ ...template, chartData })).asset;
+    assert.deepEqual(chartData, saved[index], 'chart matrix index ' + index);
+    const restored = unpackAsset(packAsset({ ...expected[index].asset, chartData })).asset;
     assert.deepEqual(restored.chartData, chartData);
     return { chartData, slide: operations[index].slide, frame: placement(operations[index]) };
   });
@@ -401,10 +425,14 @@ async function exerciseChartThemes() {
     await writeFile(path, JSON.stringify(cases), { flag: 'wx' });
     const compiled = await pythonChartMatrix(path);
     assert.equal(compiled.length, operations.length);
-    operations.forEach((operation, index) => assert.deepEqual(compiled[index], operation, 'Python chart matrix index ' + index));
+    operations.forEach((operation, index) => {
+      const projected = structuredClone(operation);
+      if (projected.data.design.glassFinish === null) delete projected.data.design.glassFinish;
+      assert.deepEqual(compiled[index], projected, 'Python chart matrix index ' + index);
+    });
     console.log(`PASS Python re-pack and recompile: ${compiled.length} native worksheets match the JS proposals`);
   }
-  console.log(`PASS native chart matrix: ${actual.length} combinations of kind, theme and transparency with manual offsets and colors`);
+  console.log(`PASS native chart matrix: ${actual.length} combinations with offsets, colors, glass finishes, tick marks and bar radii`);
 }
 
 async function exerciseOpaqueCode(source, baseRevision) {
@@ -488,6 +516,7 @@ try {
   console.log('PASS native placement parity: component, animation, scene and chart');
   await exerciseOpaqueCode(source, baseRevision);
   await exerciseChartLayout(source, baseRevision, nativeDeck.slides[1]);
+  await exerciseChartAppearance();
   await exerciseChartThemes();
   await exerciseWorksheet(source, baseRevision);
   await exerciseImages();

@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Zhi Luo
-"""Slide Studio Python SDK (v0.2) — Zero-dependency pure-Python builder, validator,
-and packager aligned with Slide Studio SDK v0.2 JSON Schemas (document-v0.2 & asset-v0.2).
-"""
+"""Zero-dependency builders, validators and packagers for Slide Studio documents and assets."""
 
 from __future__ import annotations
 
@@ -11,12 +9,13 @@ from copy import deepcopy
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 from . import _animation_source, _archive, _assets, _chart, _images, _profile
-from ._asset_contract import CHART_LAYOUT_BOUNDS, NATIVE_ASSET_SIZES, NATIVE_OMITTED_FIELDS
+from ._asset_contract import CHART_LAYOUT_BOUNDS, DETAILED_CHART_VERSION, NATIVE_ASSET_SIZES, NATIVE_OMITTED_FIELDS
 from ._assets import SCENE_3D_PRIMITIVES
+from ._chart import effective_glass_finish, set_element_style
 from ._profile import ASSET_SCHEMA_VERSION, CANVAS, MESH_PRESET_COLORS, SCHEMA_VERSION, SHAPE_KINDS
 
 _UNSET: Any = object()
-_MAX_FORMAT_VERSION = 173
+_MAX_LEGACY_FORMAT_VERSION = 173
 
 
 def _new_id() -> str:
@@ -153,7 +152,7 @@ def _update_slide(deck: dict, slide: dict, updated: dict) -> None:
 
 
 def _default_paint_order(slide: dict) -> list[str]:
-    return [item["id"] for key in ("mediaItems", "shapeItems", "items") for item in slide.get(key, [])]
+    return [item["id"] for key in ("mediaItems", "shapeItems", "chartItems", "items") for item in slide.get(key, [])]
 
 
 def get_slide_paint_order(slide: dict) -> list[str]:
@@ -175,7 +174,8 @@ def set_slide_paint_order(deck: dict, slide_id: str, order: Optional[list[str]])
 
 def _append_item(deck: dict, slide: dict, key: str, item: dict) -> None:
     updated = {**slide, key: [*slide.get(key, []), item]}
-    if "layerOrder" in slide or (key == "shapeItems" and slide["items"]):
+    if ("layerOrder" in slide or (key in ("shapeItems", "chartItems") and slide["items"])
+            or (key == "shapeItems" and slide.get("chartItems"))):
         updated["layerOrder"] = [*get_slide_paint_order(slide), item["id"]]
     _update_slide(deck, slide, updated)
 
@@ -245,10 +245,10 @@ def set_slide_background(
     return slide
 
 
-def _edited_box(original: dict, changes: dict) -> Optional[dict]:
+def _edited_box(original: dict, changes: dict, *, creating: bool = False) -> Optional[dict]:
     style = {"alignment": "left", "borderWidth": 0, **original}
     _profile.fields(changes, "boxStyle", "", """
-        alignment contentLayout padding verticalAlignment lineHeight balancedWrap background border borderWidth typingStyle
+        alignment contentLayout padding verticalAlignment lineHeight balancedWrap background border borderWidth borderDash typingStyle
     """)
     if "contentLayout" in changes and ("padding" in changes or "verticalAlignment" in changes):
         raise ValueError("Use contentLayout or padding and verticalAlignment, not both")
@@ -285,6 +285,13 @@ def _edited_box(original: dict, changes: dict) -> Optional[dict]:
             style[key] = value
     if "borderWidth" in changes:
         style["borderWidth"] = changes["borderWidth"]
+    if "borderDash" in changes:
+        if changes["borderDash"] is None and not creating:
+            style.pop("borderDash", None)
+        else:
+            style["borderDash"] = changes["borderDash"]
+    elif style["borderWidth"] == 0 and ("borderWidth" in changes or "border" in changes):
+        style.pop("borderDash", None)
     _profile.box_style(style)
     if style["borderWidth"] == 0:
         style.pop("border", None)
@@ -301,7 +308,7 @@ def _layout_options(options: dict) -> dict:
     names = {
         "alignment": "alignment", "content_layout": "contentLayout", "padding": "padding",
         "vertical_alignment": "verticalAlignment", "line_height": "lineHeight", "balanced_wrap": "balancedWrap",
-        "background": "background", "border": "border", "border_width": "borderWidth",
+        "background": "background", "border": "border", "border_width": "borderWidth", "border_dash": "borderDash",
     }
     _profile.fields(options, "layout", "", " ".join(names))
     return {names[key]: value for key, value in options.items()}
@@ -372,7 +379,7 @@ def add_text(
         if rotation_degrees:
             item["rotationDegrees"] = rotation_degrees
     if box_style is not None or layout:
-        box = _edited_box({}, box_style if box_style is not None else _layout_options(layout))
+        box = _edited_box({}, box_style if box_style is not None else _layout_options(layout), creating=True)
         if box is not None:
             item["boxStyle"] = box
     attributes = {"pointSize": point_size, "fontWeight": font_weight, "letterSpacing": letter_spacing}
@@ -450,6 +457,34 @@ def add_shape(
     return shape
 
 
+def add_chart(
+    deck: dict,
+    slide_id: str,
+    data: dict,
+    *,
+    x: float = 410,
+    y: float = 200,
+    width: float = 1100,
+    height: float = 650,
+    match_id: Optional[str] = None,
+    rotation_degrees: Optional[float] = None,
+    keeps_original_palette: Optional[bool] = None,
+) -> dict:
+    slide = _slide(deck, slide_id)
+    item = {
+        "id": _new_id(), "matchID": _new_id() if match_id is None else match_id,
+        "data": deepcopy(_chart.normalize(data)), "x": x, "y": y, "width": width, "height": height,
+    }
+    if rotation_degrees is not None:
+        _profile.number(rotation_degrees, "rotationDegrees", -180, 180)
+        if rotation_degrees:
+            item["rotationDegrees"] = rotation_degrees
+    if keeps_original_palette is not None:
+        item["keepsOriginalPalette"] = keeps_original_palette
+    _append_item(deck, slide, "chartItems", item)
+    return item
+
+
 def add_image(
     deck: dict,
     slide_id: str,
@@ -514,12 +549,17 @@ def pack_sld(deck: Dict[str, Any]) -> bytes:
 def unpack_sld(archive_bytes: bytes) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     manifest, deck = _archive.unpack("document", archive_bytes)
     version = manifest["formatVersion"]
-    if type(version) is not int or not 1 <= version <= _MAX_FORMAT_VERSION or version < resolve_format_version(deck):
+    if type(version) is not int or not (
+        1 <= version <= _MAX_LEGACY_FORMAT_VERSION or version in (_profile.DASHED_TEXT_FORMAT_VERSION, DETAILED_CHART_VERSION)
+    ):
+        raise ValueError("Unsupported manifest formatVersion")
+    required = resolve_format_version(deck)
+    if version < required or (version > _MAX_LEGACY_FORMAT_VERSION and version != required):
         raise ValueError("Manifest formatVersion does not match the document")
     return manifest, deck
 
 
-# === Layer 2: Structured AI Asset / Component Contract (.sldasset v0.2) ===
+# === Layer 2: Structured AI Asset / Component Contract (.sldasset) ===
 
 
 def _new_asset(
@@ -618,6 +658,15 @@ def create_text_asset(title: str, text_item: dict, **metadata: Any) -> dict:
     return _new_asset("text", title, {"textItem": text_item}, **metadata)
 
 
+def create_react_reference_asset(
+    title: str, react_reference: dict, *, transparent_background: bool = _UNSET, **metadata: Any,
+) -> dict:
+    payload: dict[str, Any] = {"reactReference": react_reference}
+    if transparent_background is not _UNSET:
+        payload["transparentBackground"] = transparent_background
+    return _new_asset("react_reference", title, payload, **metadata)
+
+
 def create_shape_asset(title: str, shape_item: dict, **metadata: Any) -> dict:
     return _new_asset("shape", title, {"shapeItem": shape_item}, **metadata)
 
@@ -643,6 +692,7 @@ def set_chart_cells(asset: dict, changes: list[dict]) -> dict:
 
 def to_native_chart_edit(
     asset: dict, slide_id: str, object_id: str, *, cells: list[dict] = _UNSET, offsets: dict = _UNSET,
+    design: dict = _UNSET,
 ) -> dict:
     updated = _editable_chart(asset)
     _profile.string(slide_id, "slide_id", 512, line=True)
@@ -655,14 +705,17 @@ def to_native_chart_edit(
             {"action": "setCell", "row": int(cell["row"]) + 1, "column": int(cell["column"]) + 1, "value": cell["value"]}
             for cell in cells
         ]
-    if offsets is not _UNSET:
-        _profile.fields(offsets, "offsets", "", " ".join(CHART_LAYOUT_BOUNDS))
-        if not offsets:
-            raise ValueError("Expected at least one chart offset")
-        changes["design"] = offsets.copy()
-        updated["chartData"]["worksheet"]["design"].update(offsets)
+    for key, patch, allowed in (("offsets", offsets, CHART_LAYOUT_BOUNDS),
+                                ("design", design, ("theme", *_chart.APPEARANCE_FIELDS))):
+        if patch is _UNSET:
+            continue
+        _profile.fields(patch, key, "", " ".join(allowed))
+        if not patch:
+            raise ValueError(f"Expected at least one chart change in {key}")
+        changes.setdefault("design", {}).update(deepcopy(patch))
+        updated["chartData"]["worksheet"]["design"].update(patch)
     if not changes:
-        raise ValueError("Expected chart cells or offsets")
+        raise ValueError("Expected chart cells, offsets or design changes")
     _asset_data(updated)
     operation = {"op": "setChartData", "slide": slide_id, "object": object_id, "changes": changes}
     _archive.encode_json(operation, 1024 * 1024)
@@ -680,12 +733,12 @@ def validate_asset(asset: dict) -> dict:
 
 def pack_asset(asset: Dict[str, Any]) -> bytes:
     valid, payload = _asset_data(asset)
-    return _archive.pack("asset", payload, schemaVersion=ASSET_SCHEMA_VERSION, kind=valid["kind"])
+    return _archive.pack("asset", payload, schemaVersion=valid["schemaVersion"], kind=valid["kind"])
 
 
 def unpack_asset(archive_bytes: bytes) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     manifest, asset = _archive.unpack("asset", archive_bytes)
-    if manifest["schemaVersion"] != ASSET_SCHEMA_VERSION or manifest["kind"] != asset.get("kind"):
+    if manifest["schemaVersion"] != asset.get("schemaVersion") or manifest["kind"] != asset.get("kind"):
         raise ValueError("Invalid asset manifest schemaVersion or kind")
     return manifest, validate_asset(asset)
 
@@ -755,6 +808,8 @@ def to_native_operation(
     asset = validate_asset(asset)
     _profile.string(slide_id, "slide_id", 512, line=True)
     kind = asset["kind"]
+    if kind == "react_reference":
+        raise _profile.AssetImportRequired("reactReference", "reactReference requires import-asset with the .sldasset file")
     if kind == "flowing_background":
         if any(value is not None for value in (x, y, width, height)):
             raise ValueError("A background applies to the entire slide; omit frame coordinates")
@@ -773,7 +828,7 @@ def to_native_operation(
         "height": height if height is not None else size["height"],
     }
     try:
-        _profile.frame(frame, chart=kind == "chart")
+        _profile.frame(frame, minimum=(320, 220) if kind == "chart" else (24, 24))
     except ValueError as error:
         raise ValueError(f"Invalid frame: {error}; specify a valid frame or import the .sldasset") from error
     if not item and x is None:

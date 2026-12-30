@@ -33,7 +33,7 @@ def entries_for(profile, payload, *, version=1, kind="text", updates=None):
         manifest["formatVersion"] = version
     else:
         manifest_name = "asset-manifest.json"
-        manifest.update(kind=kind, schemaVersion="0.2")
+        manifest.update(kind=kind, schemaVersion="0.3")
     manifest.update(updates or {})
     return [(manifest_name, json.dumps(manifest).encode()), (filename, payload)]
 
@@ -68,12 +68,84 @@ class ExchangeTests(unittest.TestCase):
             manifest, restored = sdk.unpack_sld(archive(entries_for("document", payload, version=version)))
             self.assertEqual(manifest["formatVersion"], version)
             self.assertEqual(restored, self.deck)
-        for version in (None, True, 0, 116, 117.5, "117", 174):
+        for version in (None, True, 0, 116, 117.5, "117", 174, 175, 176, 177, 178):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 sdk.unpack_sld(archive(entries_for("document", payload, version=version)))
         for change in ({"kind": "chart"}, {"schemaVersion": "0.1"}, {"kind": None}):
             with self.assertRaises(ValueError):
                 sdk.unpack_asset(archive(entries_for("asset", json.dumps(self.asset).encode(), updates=change)))
+
+    def test_asset_schema_must_match_payload_and_features_even_with_a_valid_digest(self):
+        style = {"alignment": "left", "borderWidth": 2, "borderDash": "dashDot"}
+        dashed = sdk.create_text_asset("Title", {**self.text, "boxStyle": style})
+        reference = sdk.create_react_reference_asset("Gallery", {
+            "name": "Gallery", "revision": "a" * 40, "variant": "JS-CSS",
+        })
+        for asset, allowed in ((self.asset, ("0.2", "0.3")), (dashed, ("0.3",)), (reference, ("0.3",))):
+            for declared in ("0.2", "0.3", "0.4", None, 0.3):
+                payload = {**asset, "schemaVersion": declared}
+                raw = json.dumps(payload).encode()
+                for version in ("0.2", "0.3", "0.4", None, 0.3):
+                    with self.subTest(kind=asset["kind"], allowed=allowed, payload=declared, manifest=version):
+                        entries = entries_for("asset", raw, kind=asset["kind"], updates={"schemaVersion": version})
+                        package = archive(entries, zipfile.ZIP_DEFLATED)
+                        if version == declared and declared in allowed:
+                            manifest, restored = sdk.unpack_asset(package)
+                            self.assertEqual(manifest["schemaVersion"], declared)
+                            self.assertEqual(restored, payload)
+                        else:
+                            with self.assertRaises(ValueError):
+                                sdk.unpack_asset(package)
+
+    def test_document_dash_selects_177_and_clearing_it_restores_the_legacy_version(self):
+        self.assertEqual(sdk.SCHEMA_VERSION, "0.3")
+        slide_id = self.slide["id"]
+        item = sdk.add_text(self.deck, slide_id, "Border", border="#102030", border_dash="shortDash")
+        for pattern in ("shortDash", "longDash", "dotted", "dashDot"):
+            sdk.set_text_box_layout(self.deck, slide_id, item["id"], border_dash=pattern)
+            self.assertEqual(item["boxStyle"]["borderDash"], pattern)
+            self.assertEqual(sdk.resolve_format_version(self.deck), 177)
+            manifest, restored = sdk.unpack_sld(sdk.pack_sld(self.deck))
+            self.assertEqual(manifest["formatVersion"], 177)
+            self.assertEqual(restored, self.deck)
+        for version in (1, 173, 174, 175, 176, 177.0, "177", 178):
+            with self.assertRaises(ValueError):
+                sdk.unpack_sld(archive(entries_for("document", json.dumps(self.deck).encode(), version=version)))
+        sdk.set_text_box_layout(self.deck, slide_id, item["id"], border_dash=None)
+        self.assertEqual(item["boxStyle"]["borderWidth"], 2)
+        self.assertEqual(sdk.resolve_format_version(self.deck), 28)
+        sdk.set_text_box_layout(self.deck, slide_id, item["id"], border_dash="dotted", border_width=32)
+        sdk.set_text_box_layout(self.deck, slide_id, item["id"], border_width=0)
+        self.assertNotIn("boxStyle", item)
+        self.assertEqual(sdk.resolve_format_version(self.deck), 1)
+
+    def test_document_177_does_not_admit_unimplemented_features_or_invalid_dashes(self):
+        style = {"alignment": "center", "borderWidth": 0.5, "borderDash": "longDash"}
+        self.text["boxStyle"] = style
+        paint = {"typeface": "system", "bold": False, "italic": False, "underline": False, "overridesTextPaint": True}
+        painted = {**self.text, "textRuns": [{"text": "Hello", "style": paint}]}
+        unsupported = [
+            {**self.deck, "presenterRecordings": []},
+            {"slides": [{**self.slide, "assetBindings": {}}]},
+            {"slides": [{**self.slide, "items": [painted]}]},
+        ]
+        for change in ({"borderWidth": 0}, {"borderWidth": 32.1}, {"borderWidth": True}, {"borderDash": None},
+                       {"borderDash": "solid"}, {"extra": 1}):
+            unsupported.append({"slides": [{**self.slide, "items": [{**self.text, "boxStyle": {**style, **change}}]}]})
+        for deck in unsupported:
+            with self.subTest(deck=deck):
+                with self.assertRaises(ValueError):
+                    sdk.pack_sld(deck)
+                with self.assertRaises(ValueError):
+                    sdk.unpack_sld(archive(entries_for("document", json.dumps(deck).encode(), version=177)))
+        before = copy.deepcopy(self.deck)
+        with self.assertRaises(ValueError):
+            sdk.set_text_box_layout(self.deck, self.slide["id"], self.text["id"], border_width=0, border_dash="dotted")
+        with self.assertRaises(ValueError):
+            sdk.add_text(self.deck, self.slide["id"], "Invalid", border_dash="shortDash")
+        with self.assertRaises(ValueError):
+            sdk.add_text(self.deck, self.slide["id"], "Invalid", box_style={"borderWidth": 2, "borderDash": None})
+        self.assertEqual(self.deck, before)
 
     def test_deflate_input_is_bounded_even_when_declared_length_is_forged(self):
         for profile, value, _, unpack, _, _ in self.profiles:

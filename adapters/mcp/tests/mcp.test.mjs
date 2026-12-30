@@ -8,6 +8,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import adapter from '../package.json' with { type: 'json' };
 import {
   addShape,
   addText,
@@ -88,10 +89,26 @@ function assetCases() {
       }],
     },
     flowing_background: { meshPreset: 'aurora', animated: false, flowSpeed: 1.5, grain: 0 },
+    react_reference: {
+      transparentBackground: false,
+      reactReference: {
+        name: 'OfflineCards', revision: 'a1'.repeat(20), variant: 'TS-TW', creativeTrigger: 'hover',
+        text: '离线标题\nCaption', textParameters: { 'p:card-label:first': '卡片', 'p:second': '' },
+        creativeImages: {
+          cards: [{
+            id: 'first', originalIndex: 0, isIcon: false, aspect: 1.5,
+            replacement: {
+              name: 'offline.jpg', origin: 'https://example.invalid/credit', bytes: colorJPEG,
+              crop: { focusX: 0, focusY: 1, zoom: 2, selection: [[0.25, 0], [0.5, 1]] },
+            },
+          }],
+        },
+      },
+    },
   };
 }
 
-test('adapter help lists all seven kinds and rejects invalid arguments and missing roots', async context => {
+test('adapter help lists all eight kinds and rejects invalid arguments and missing roots', async context => {
   const root = await mkdtemp(join(tmpdir(), 'sld-adapter-cli-'));
   context.after(() => rm(root, { recursive: true, force: true }));
   function run(args, failure) {
@@ -119,9 +136,16 @@ test('adapter help lists all seven kinds and rejects invalid arguments and missi
 
 test('stdio returns the installed SDK schemas, including single-target requests', async context => {
   const { client, call, fails } = await connect(context);
+  assert.equal(adapter.version, '0.3.0');
+  assert.equal(adapter.peerDependencies['@slidestudio/sdk'], adapter.version);
+  assert.deepEqual(client.getServerVersion(), { name: 'slide-studio-sdk', version: adapter.version });
   const { tools } = await client.listTools();
   assert.equal(tools.length, 10);
   const schemas = getJSONSchemas();
+  assert.match(schemas.document.$id, /\/document-v0\.3\.schema\.json$/);
+  assert.match(schemas.asset.$id, /\/asset-v0\.3\.schema\.json$/);
+  const kinds = schemas.asset.oneOf.map(branch => branch.properties.kind.const);
+  assert.deepEqual(kinds.toSorted(), Object.keys(assetCases()).sort());
   assert.deepEqual(await call('sld_get_schemas', {}), schemas);
   assert.deepEqual(await call('sld_get_schemas', { target: 'both' }), schemas);
   for (const [target, entry] of [['document', '@slidestudio/sdk/schema'], ['asset', '@slidestudio/sdk/schema/asset']]) {
@@ -165,46 +189,65 @@ test('stdio creates editable image records without echoing image bytes in summar
   await assert.rejects(access(join(root, 'bad.sld')), { code: 'ENOENT' });
 });
 
-test('stdio lists and round-trips all seven kinds, metadata and native operation previews', async context => {
+test('stdio transfers eight asset kinds and only previews representable native operations', async context => {
   const { client, root, call, fails } = await connect(context);
   const cases = assetCases();
   const { tools } = await client.listTools();
   const create = tools.find(tool => tool.name === 'sld_create_asset');
   assert.deepEqual(create.inputSchema.properties.kind.enum.toSorted(), Object.keys(cases).sort());
+  assert.deepEqual(create.inputSchema.properties.reactReference.required.toSorted(), ['name', 'revision', 'variant']);
   assert.equal(create.annotations.destructiveHint, false);
   assert.ok(tools.every(tool => tool.annotations.openWorldHint === false));
   assert.ok(tools.find(tool => tool.name === 'sld_inspect_asset').annotations.readOnlyHint);
   const metadata = { author: 'SDK', description: '本地测试', license: 'CC0', tags: ['offline'] };
   for (const [kind, fields] of Object.entries(cases)) {
     const path = 'assets/' + kind + '.sldasset';
-    const receipt = await call('sld_create_asset', {
-      outputPath: path, kind, title: kind, ...fields, ...metadata, slideIdForOp: 'first',
-    });
+    const reference = kind === 'react_reference';
+    const request = { outputPath: path, kind, title: kind, ...fields, ...metadata };
+    if (!reference) request.slideIdForOp = 'first';
+    const receipt = await call('sld_create_asset', request);
     const bytes = await readFile(join(root, path));
     const { asset, manifest } = unpackAsset(bytes);
     assert.equal(receipt.bytes, bytes.length);
     assert.equal(receipt.id, asset.id);
     assert.equal(asset.kind, kind);
+    assert.equal(receipt.schemaVersion, '0.3');
+    assert.equal(asset.schemaVersion, manifest.schemaVersion);
+    assert.equal(asset.schemaVersion, receipt.schemaVersion);
     for (const [name, value] of Object.entries(metadata)) assert.deepEqual(asset[name], value);
     if (kind === 'flowing_background') {
       for (const [name, value] of Object.entries(fields)) assert.deepEqual(asset.gradient[name], value);
     } else {
       for (const [name, value] of Object.entries(fields)) assert.deepEqual(asset[name], value);
     }
-    assert.deepEqual(receipt.nativeOperation, toNativeOperation(asset, { slide: 'first' }));
     const report = await call('sld_to_native_operation', { path, slide: 'first', report: true });
-    assert.deepEqual(report.operation, receipt.nativeOperation);
-    assert.deepEqual(report.omittedFields, receipt.omittedFields);
-    for (const field of Object.keys(metadata)) assert.ok(report.omittedFields.includes(field));
-    assert.deepEqual(await call('sld_to_native_operation', { path, slide: 'first' }), receipt.nativeOperation);
-    assert.deepEqual(await call('sld_to_native_operation', { asset, slide: 'first' }), receipt.nativeOperation);
+    if (reference) {
+      assert.equal(receipt.nativeOperation, undefined);
+      assert.deepEqual(report, { operation: null, omittedFields: [], requiresImport: true, blockedField: 'reactReference' });
+      assert.deepEqual(await call('sld_to_native_operation', { asset, slide: 'first', report: true }), report);
+      await fails('sld_to_native_operation', { path, slide: 'first' }, /reactReference.*import-asset/);
+    } else {
+      assert.deepEqual(receipt.nativeOperation, toNativeOperation(asset, { slide: 'first' }));
+      assert.deepEqual(report.operation, receipt.nativeOperation);
+      assert.deepEqual(report.omittedFields, receipt.omittedFields);
+      for (const field of Object.keys(metadata)) assert.ok(report.omittedFields.includes(field));
+      assert.deepEqual(await call('sld_to_native_operation', { path, slide: 'first' }), receipt.nativeOperation);
+      assert.deepEqual(await call('sld_to_native_operation', { asset, slide: 'first' }), receipt.nativeOperation);
+    }
     const info = await call('sld_inspect_asset', { path });
     assert.equal(info.kind, kind);
     assert.equal(info.assetSHA256, manifest.assetSHA256);
     assert.equal(info.source, undefined);
     assert.equal(info.markup, undefined);
+    assert.equal(info.reactReference, undefined);
+    assert.equal(JSON.stringify([receipt, info]).includes(colorJPEG), false);
     assert.equal((await call('sld_validate_asset', { asset })).valid, true);
+    assert.equal((await call('sld_validate_asset', { path })).id, asset.id);
     assert.deepEqual((await call('sld_unpack_asset', { path })).asset, asset);
+    const jsonPath = 'json/' + kind + '.json';
+    await call('sld_unpack_asset', { path, outputPath: jsonPath });
+    const repacked = await call('sld_create_asset', { path: jsonPath, outputPath: 'repacked/' + kind + '.sldasset' });
+    assert.deepEqual(unpackAsset(await readFile(repacked.outputPath)).asset, asset);
     const copied = await call('sld_create_asset', { asset, outputPath: 'copies/' + kind + '.sldasset' });
     assert.equal(copied.id, asset.id);
     assert.deepEqual(unpackAsset(await readFile(copied.outputPath)).asset, asset);
@@ -220,6 +263,23 @@ test('stdio lists and round-trips all seven kinds, metadata and native operation
   await fails('sld_validate_asset', { asset: { ...asset, ...sample.input } }, /markup/);
   await fails('sld_create_asset', { ...spec, outputPath: 'pinned.sldasset', preserveCreditPosition: true }, /markup/);
   await assert.rejects(access(join(root, 'pinned.sldasset')), { code: 'ENOENT' });
+});
+
+test('reference assets reject invalid or lossy requests before writing, and legacy packages retain 0.2', async context => {
+  const { call, fails, root } = await connect(context);
+  const cases = assetCases();
+  const fields = { kind: 'react_reference', title: 'Reference', ...cases.react_reference };
+  const spec = { ...fields, outputPath: 'invalid.sldasset' };
+  await fails('sld_create_asset', { ...spec, slideIdForOp: 'first' }, /reactReference.*import/);
+  await fails('sld_create_asset', { ...spec, source: 'function draw() {}' }, /source|key/i);
+  await fails('sld_create_asset', { ...spec, reactReference: { ...spec.reactReference, revision: 'latest' } });
+  await fails('sld_create_asset', { ...spec, reactReference: { ...spec.reactReference, program: 'extra' } });
+  await assert.rejects(access(join(root, spec.outputPath)), { code: 'ENOENT' });
+  await fails('sld_validate_asset', { asset: { ...fields, id: randomUUID(), schemaVersion: '0.2' } }, /schemaVersion/);
+  const legacy = { ...createShapeAsset({ title: 'Legacy', ...cases.shape }), schemaVersion: '0.2' };
+  const path = 'legacy.sldasset';
+  await call('sld_create_asset', { asset: legacy, outputPath: path });
+  assert.deepEqual((await call('sld_unpack_asset', { path })).asset, legacy);
 });
 
 test('stdio preserves zero, null and omitted chart offsets in assets and direct proposals', async context => {
@@ -241,6 +301,56 @@ test('stdio preserves zero, null and omitted chart offsets in assets and direct 
   design.legendOffsetY = 1.501;
   await fails('sld_create_asset', { ...spec, outputPath: 'invalid.sldasset' });
   assert.deepEqual(await readdir(root), [outputPath]);
+});
+
+test('stdio preserves chart appearance in both packages and rejects invalid overrides before writing', async context => {
+  const { call, fails, root } = await connect(context);
+  const spec = structuredClone(chartLayout);
+  const design = spec.chartData.worksheet.design;
+  Object.assign(design, {
+    kind: 'column', theme: 'frostedGlass', glassFinish: 'segmented',
+    bodyOpacity: 0, showXTicks: false, showYTicks: true, barCornerRadius: 12.5,
+    elementStyles: { 'column.dataMark.0.0': {
+      color: { red: 1, green: 0, blue: 0.4, opacity: 0.8 }, lineWidth: 0, lineStyle: 'dashed', barCornerRadius: 0,
+    } },
+  });
+  const receipt = await call('sld_create_asset', { ...spec, outputPath: 'glass.sldasset', slideIdForOp: 'page' });
+  const compiled = receipt.nativeOperation.data.design;
+  assert.equal(compiled.glassFinish, 'segmented');
+  assert.equal(compiled.bodyOpacity, 0);
+  assert.equal(compiled.showXTicks, false);
+  assert.equal(compiled.barCornerRadius, 12.5);
+  assert.deepEqual(compiled.elementStyles, design.elementStyles);
+  const { asset } = await call('sld_unpack_asset', { path: 'glass.sldasset' });
+  assert.deepEqual(asset.chartData, spec.chartData);
+  const slides = [{ title: 'Glass', charts: [{ data: spec.chartData, keepsOriginalPalette: false }] }];
+  await call('sld_create_deck', { slides, outputPath: 'glass.sld' });
+  const { document, manifest } = unpackSLD(await readFile(join(root, 'glass.sld')));
+  assert.equal(manifest.formatVersion, 180);
+  assert.deepEqual(document.slides[0].chartItems[0].data, spec.chartData);
+  assert.deepEqual((await call('sld_unpack_deck', { path: 'glass.sld' })).document, document);
+  design.glassFinish = 'engraved';
+  const panel = await call('sld_to_native_operation', { asset: { ...asset, chartData: spec.chartData }, slide: 'page' });
+  assert.equal(panel.data.design.glassFinish, 'engraved');
+  design.glassFinish = 'shapeOnly';
+  const outline = await call('sld_create_asset', { ...spec, outputPath: 'outline.sldasset', slideIdForOp: 'page' });
+  assert.equal(outline.nativeOperation.data.design.glassFinish, 'shapeOnly');
+  assert.equal(outline.nativeOperation.data.design.bodyOpacity, 0);
+  assert.equal(outline.nativeOperation.data.design.showXTicks, false);
+  assert.deepEqual((await call('sld_unpack_asset', { path: 'outline.sldasset' })).asset.chartData, spec.chartData);
+  await call('sld_create_deck', { slides, outputPath: 'outline.sld' });
+  const outlineDeck = await call('sld_unpack_deck', { path: 'outline.sld' });
+  assert.deepEqual(outlineDeck.document.slides[0].chartItems[0].data, spec.chartData);
+  design.glassFinish = null;
+  const reset = await call('sld_to_native_operation', { asset: { ...asset, chartData: spec.chartData }, slide: 'page' });
+  assert.equal(reset.data.design.glassFinish, null);
+  design.elementStyles['column.dataMark.0.0'].glassFinish = 'engraved';
+  await fails('sld_create_asset', { ...spec, outputPath: 'bad-finish.sldasset' });
+  delete design.elementStyles['column.dataMark.0.0'].glassFinish;
+  design.elementStyles['column.dataMark.0.0'].barCornerRadius = null;
+  await fails('sld_create_asset', { ...spec, outputPath: 'bad.sldasset' });
+  await fails('sld_create_deck', { slides, outputPath: 'bad.sld' });
+  assert.deepEqual((await readdir(root)).sort(), ['glass.sld', 'glass.sldasset', 'outline.sld', 'outline.sldasset']);
 });
 
 test('stdio keeps high-level slide formatting, Morph pairs and complete document IDs and layer order', async context => {

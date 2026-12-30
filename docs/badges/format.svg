@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="104" height="24" viewBox="0 0 104 24" role="img" aria-label="Format: 0.2">
-  <title>Format: 0.2</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="104" height="24" viewBox="0 0 104 24" role="img" aria-label="Format: 0.3">
+  <title>Format: 0.3</title>
   <rect width="104" height="24" rx="5" fill="#263453"/>
   <path d="M61 0h38a5 5 0 0 1 5 5v14a5 5 0 0 1-5 5H61z" fill="#AA4626"/>
   <g fill="white" font-family="Arial,Helvetica,sans-serif" font-size="12" text-anchor="middle">
     <text x="31" y="16">Format</text>
-    <text x="82" y="16" font-weight="bold">0.2</text>
+    <text x="82" y="16" font-weight="bold">0.3</text>
   </g>
 </svg>

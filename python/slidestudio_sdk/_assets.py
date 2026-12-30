@@ -2,14 +2,17 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
+from urllib.parse import urlsplit
 from xml.parsers import expat
 
-from . import _chart
+from . import _chart, _images
 from ._animation_source import offline_css
+from ._archive import ASSET_LIMIT
 from ._asset_contract import ANIMATION_DIAGNOSTICS, ANIMATION_LIMITS
 from ._profile import (
-    ASSET_SCHEMA_VERSION, CANVAS, HEX_COLOR, AssetImportRequired, array, boolean, fields, gradient,
-    identifier, native_name, number, shape_item, string, text_item,
+    ASSET_SCHEMA_VERSION, CANVAS, HEX_COLOR, AssetImportRequired,
+    array, boolean, fields, gradient, identifier, native_name, number, shape_item, string, text_item,
 )
 
 SCENE_3D_PRIMITIVES = {
@@ -18,6 +21,7 @@ SCENE_3D_PRIMITIVES = {
 _KINDS = {
     "code_component": ("language source", "parameters transparentBackground"),
     "code_animation": ("markup", "stylesheet editableTextSlots transparentBackground"),
+    "react_reference": ("reactReference", "transparentBackground"),
     "scene_3d": ("nodes", "background camera lighting timeline allowsOrbit"),
     "flowing_background": ("gradient", ""),
     "text": ("textItem", ""),
@@ -269,14 +273,125 @@ def _scene(asset: dict) -> None:
         asset["timeline"] = _timeline(asset["timeline"], ids)
 
 
+def _reference_text(value: str, path: str) -> None:
+    string(value, path, 8192, empty=True)
+    if any(unicodedata.category(char) in ("Cc", "Cf") and char not in "\r\n\t" for char in value):
+        raise ValueError(f"{path}: expected plain text")
+
+
+def _reference_key(key: str, path: str, limit: int) -> None:
+    string(key, path, limit)
+    parts = re.split(r"[.:\[\]]", key)
+    if (key in (".", "..") or "/" in key or "\\" in key
+            or any(part in ("__proto__", "prototype", "constructor") for part in parts)
+            or any(unicodedata.category(char) == "Cc" for char in key)):
+        raise ValueError(f"{path}: unsafe key or path")
+
+
+def _reference_replacement(image: dict, path: str) -> None:
+    fields(image, path, "name bytes crop", "origin")
+    string(image["name"], f"{path}.name", 720)
+    if "origin" in image:
+        origin = image["origin"]
+        native_name(origin, f"{path}.origin", ASSET_LIMIT, line=True)
+        try:
+            url = urlsplit(origin)
+            _ = url.port
+        except ValueError as error:
+            raise ValueError(f"{path}.origin: invalid URL") from error
+        if not re.fullmatch(r"https?://[^\s\\/][^\s\\]*", origin) or not url.hostname:
+            raise ValueError(f"{path}.origin: expected an HTTP or HTTPS URL")
+    encoded = image["bytes"]
+    if not isinstance(encoded, str) or len(encoded) > ASSET_LIMIT:
+        raise ValueError(f"{path}.bytes: expected Base64 image data within the asset limit")
+    try:
+        _images.validate("png" if encoded.startswith("iVBORw0KGgo") else "jpeg", encoded)
+    except ValueError as error:
+        raise ValueError(f"{path}.bytes: {error}") from error
+    crop = image["crop"]
+    fields(crop, f"{path}.crop", "focusX focusY zoom", "selection")
+    for key in ("focusX", "focusY"):
+        number(crop[key], f"{path}.crop.{key}", 0, 1)
+    number(crop["zoom"], f"{path}.crop.zoom", 1, 3)
+    if "selection" in crop:
+        selection = crop["selection"]
+        field = f"{path}.crop.selection"
+        array(selection, field, 2, 2)
+        for pair in selection:
+            array(pair, field, 2, 2)
+            for value in pair:
+                number(value, field, 0, 1)
+        for start, length in zip(*selection):
+            if length <= 0 or start + length > 1:
+                raise ValueError(f"{field}: expected a positive rectangle inside the image")
+
+
+def _reference_images(groups: dict) -> None:
+    if not isinstance(groups, dict) or len(groups) > 16:
+        raise ValueError("reactReference.creativeImages: expected at most 16 groups")
+    identifiers = set()
+    for group, items in groups.items():
+        _reference_key(group, "reactReference.creativeImages key", 96)
+        path = f"reactReference.creativeImages.{group}"
+        array(items, path, 0, 160 - len(identifiers))
+        for index, item in enumerate(items):
+            field = f"{path}[{index}]"
+            fields(item, field, "id", "originalIndex replacement aspect isIcon")
+            _reference_key(item["id"], f"{field}.id", 100)
+            identity = unicodedata.normalize("NFC", item["id"])
+            if identity in identifiers:
+                raise ValueError(f"{field}.id: duplicate image ID")
+            identifiers.add(identity)
+            if "originalIndex" not in item and "replacement" not in item:
+                raise ValueError(f"{field}: expected originalIndex or replacement")
+            if "originalIndex" in item:
+                number(item["originalIndex"], f"{field}.originalIndex", 0, 159, integer=True)
+            if "aspect" in item:
+                number(item["aspect"], f"{field}.aspect", 0.1, 10)
+            if "isIcon" in item:
+                boolean(item["isIcon"], f"{field}.isIcon")
+            if "replacement" in item:
+                _reference_replacement(item["replacement"], f"{field}.replacement")
+
+
+def _react_reference(reference: dict) -> None:
+    fields(reference, "reactReference", "name revision variant", "text textParameters creativeTrigger creativeImages")
+    name, revision = reference["name"], reference["revision"]
+    if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,119}", name):
+        raise ValueError("Invalid reactReference.name")
+    if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ValueError("Invalid reactReference.revision")
+    if reference["variant"] not in ("JS-CSS", "JS-TW", "TS-CSS", "TS-TW"):
+        raise ValueError("Invalid reactReference.variant")
+    if "creativeTrigger" in reference and reference["creativeTrigger"] not in ("click", "hover"):
+        raise ValueError("Invalid reactReference.creativeTrigger")
+    if "text" in reference:
+        _reference_text(reference["text"], "reactReference.text")
+    if "textParameters" in reference:
+        values = reference["textParameters"]
+        if not isinstance(values, dict) or len(values) > 160:
+            raise ValueError("reactReference.textParameters: expected at most 160 entries")
+        total = 0
+        for key, value in values.items():
+            _reference_key(key, "reactReference.textParameters key", 320)
+            _reference_text(value, f"reactReference.textParameters.{key}")
+            total += len(value.encode("utf-8"))
+            if total > 131072:
+                raise ValueError("reactReference.textParameters: values exceed 131072 UTF-8 bytes")
+    if "creativeImages" in reference:
+        _reference_images(reference["creativeImages"])
+
+
 def normalize(asset: dict) -> dict:
-    if not isinstance(asset, dict) or asset.get("schemaVersion") != ASSET_SCHEMA_VERSION:
-        raise ValueError("Expected a v0.2 asset")
+    if not isinstance(asset, dict):
+        raise ValueError("Expected an asset object")
     kind = asset.get("kind")
     if not isinstance(kind, str) or kind not in _KINDS:
         raise ValueError("Unsupported asset kind")
     required, optional = _KINDS[kind]
     fields(asset, kind, "schemaVersion id title kind " + required, "description tags author license recommendedSize " + optional)
+    if asset["schemaVersion"] not in ("0.2", ASSET_SCHEMA_VERSION):
+        raise ValueError("Unsupported asset schemaVersion")
     identifier(asset["id"], "asset.id")
     native_name(asset["title"], "title", 120, line=True)
     for key in ("description", "author", "license"):
@@ -298,16 +413,24 @@ def normalize(asset: dict) -> dict:
         _component(valid)
     elif kind == "code_animation":
         _animation(valid)
+    elif kind == "react_reference":
+        if valid["schemaVersion"] != ASSET_SCHEMA_VERSION:
+            raise ValueError("react_reference requires schemaVersion 0.3")
+        if "transparentBackground" in valid:
+            boolean(valid["transparentBackground"], "transparentBackground")
+        _react_reference(valid["reactReference"])
     elif kind == "scene_3d":
         _scene(valid)
     elif kind == "flowing_background":
         gradient(valid["gradient"])
     elif kind == "text":
         text_item(valid["textItem"], asset=True)
+        if valid["schemaVersion"] == "0.2" and "borderDash" in valid["textItem"].get("boxStyle", {}):
+            raise ValueError("textItem.boxStyle.borderDash requires schemaVersion 0.3")
     elif kind == "shape":
         shape_item(valid["shapeItem"], asset=True)
     elif kind == "chart":
-        valid["chartData"] = _chart.normalize(valid["chartData"])
+        valid["chartData"] = _chart.normalize(valid["chartData"], legacy=valid["schemaVersion"] == "0.2")
     return valid
 
 
@@ -326,6 +449,8 @@ def _native_color(color: dict, operation: str, field: str) -> str:
 
 
 def native_text_style(item: dict) -> dict:
+    if "borderDash" in item.get("boxStyle", {}):
+        _require_import("addText", "textItem.boxStyle.borderDash")
     if not item["text"]:
         _require_import("addText", "textItem.text")
     if item.get("rotationDegrees"):

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import type { ChartKind, ChartTheme, ChartLayoutOffsets } from './chart-contract.js';
+import type { ChartKind, ChartTheme, ChartGlassFinish, ChartLayoutOffsets, ChartAppearance, ChartElementStyle } from './chart-contract.js';
 
 export interface RGBA { red: number; green: number; blue: number; opacity: number }
 export type Typeface = 'system' | 'serif' | 'monospaced' | 'sourceHanSansCN' | 'inter' | 'helveticaNeue' | 'arial' | 'avenirNext' | 'georgia' | 'menlo';
@@ -43,11 +43,13 @@ export interface TextInsets { top: number; right: number; bottom: number; left: 
 export interface TextContentLayout extends TextInsets {
   verticalAlignment: VerticalAlignment;
 }
+export type TextBorderDash = 'shortDash' | 'longDash' | 'dotted' | 'dashDot';
 export interface TextBoxStyle {
   alignment: TextAlignment;
   background?: RGBA;
   border?: RGBA;
   borderWidth: number;
+  borderDash?: TextBorderDash;
   typingStyle?: TextStyle;
   lineHeight?: LineHeight;
   balancedWrap?: boolean;
@@ -110,6 +112,7 @@ export interface Slide {
   title: string;
   items: TextItem[];
   shapeItems?: ShapeItem[];
+  chartItems?: ChartItem[];
   mediaItems?: MediaItem[];
   layerOrder?: string[];
   notes?: string;
@@ -151,6 +154,7 @@ export interface TextLayoutOptions {
   background?: string | RGBA;
   border?: string | RGBA;
   borderWidth?: number;
+  borderDash?: TextBorderDash;
 }
 
 export interface TextLayoutChanges extends Pick<TextLayoutOptions, 'alignment' | 'verticalAlignment' | 'padding' | 'borderWidth'> {
@@ -159,6 +163,7 @@ export interface TextLayoutChanges extends Pick<TextLayoutOptions, 'alignment' |
   balancedWrap?: boolean | null;
   background?: string | RGBA | null;
   border?: string | RGBA | null;
+  borderDash?: TextBorderDash | null;
 }
 
 export interface TextOptions extends TextLayoutOptions {
@@ -246,8 +251,9 @@ export type Scene3DNodeInput = Omit<Scene3DNode, 'material'> & {
   material: { color: string; metallic?: number; roughness?: number };
 };
 
-export interface AssetMetadata {
-  schemaVersion: '0.2';
+export type AssetSchemaVersion = '0.2' | typeof ASSET_SCHEMA_VERSION;
+export interface AssetMetadata<Version extends AssetSchemaVersion = AssetSchemaVersion> {
+  schemaVersion: Version;
   id: string;
   title: string;
   description?: string;
@@ -256,6 +262,8 @@ export interface AssetMetadata {
   license?: string;
   recommendedSize?: { width: number; height: number };
 }
+
+type CurrentAsset<Asset extends AssetMetadata> = Asset & { schemaVersion: typeof ASSET_SCHEMA_VERSION };
 
 export interface CodeComponentAsset extends AssetMetadata {
   kind: 'code_component';
@@ -298,6 +306,7 @@ export interface FluidTypographyRule {
   maximum: number;
   axis: 'vw' | 'vh';
 }
+export type AssetBorderDash = TextBorderDash;
 export interface AssetTextBoxStyle extends TextBoxStyle {
   typingStyle?: AssetTextStyle;
   fluidTypography?: {
@@ -311,9 +320,52 @@ export interface AssetTextItem extends TextItem {
   textRuns?: Array<{ text: string; style: AssetTextStyle }>;
   boxStyle?: AssetTextBoxStyle;
 }
-export interface TextAsset extends AssetMetadata {
+type LegacyTextAsset = AssetMetadata<'0.2'> & {
+  kind: 'text';
+  textItem: AssetTextItem & { boxStyle?: AssetTextBoxStyle & { borderDash?: never } };
+};
+type CurrentTextAsset = AssetMetadata<typeof ASSET_SCHEMA_VERSION> & {
   kind: 'text';
   textItem: AssetTextItem;
+};
+type DashedTextAsset = CurrentTextAsset & {
+  textItem: AssetTextItem & { boxStyle: AssetTextBoxStyle & { borderDash: AssetBorderDash } };
+};
+export type TextAsset = LegacyTextAsset | CurrentTextAsset;
+
+export interface CreativeImageCrop {
+  focusX: number;
+  focusY: number;
+  zoom: number;
+  selection?: [[number, number], [number, number]];
+}
+export interface CreativeImage {
+  name: string;
+  origin?: string;
+  bytes: string;
+  crop: CreativeImageCrop;
+}
+export type CreativeImageItem = {
+  id: string;
+  aspect?: number;
+  isIcon?: boolean;
+} & (
+  | { originalIndex: number; replacement?: CreativeImage }
+  | { originalIndex?: number; replacement: CreativeImage }
+);
+export interface ReactReference {
+  name: string;
+  revision: string;
+  variant: 'JS-CSS' | 'JS-TW' | 'TS-CSS' | 'TS-TW';
+  text?: string;
+  textParameters?: Record<string, string>;
+  creativeTrigger?: 'click' | 'hover';
+  creativeImages?: Record<string, CreativeImageItem[]>;
+}
+export interface ReactReferenceAsset extends AssetMetadata<typeof ASSET_SCHEMA_VERSION> {
+  kind: 'react_reference';
+  transparentBackground?: boolean;
+  reactReference: ReactReference;
 }
 
 export interface ShapeShadow { color: RGBA; x: number; y: number; blur: number; spread: number }
@@ -351,11 +403,13 @@ export interface ShapeAsset extends AssetMetadata {
   shapeItem: AssetShapeItem;
 }
 
-export type { ChartKind, ChartTheme, ChartLayoutOffsets };
+export type { ChartKind, ChartTheme, ChartGlassFinish, ChartLayoutOffsets, ChartAppearance };
+export type { ChartElementStyle, ChartLineStyle } from './chart-contract.js';
+export type ChartDesignChanges = ChartAppearance & { theme?: ChartTheme | null };
 export type ChartFormat = 'general' | 'integer' | 'decimal' | 'percent' | 'currency';
 export type ChartAlignment = 'leading' | 'center' | 'trailing';
 export type ChartPlot = 'column' | 'line' | 'area';
-export interface ChartDesign extends ChartLayoutOffsets {
+export interface ChartDesign extends ChartLayoutOffsets, ChartAppearance {
   kind: ChartKind;
   previousChart?: ChartKind;
   chartTitleVisible?: boolean;
@@ -427,7 +481,7 @@ export interface NativeChartEdit {
   object: string;
   changes: {
     grid?: (ChartCellEdit & { action: 'setCell' })[];
-    design?: ChartLayoutOffsets;
+    design?: ChartLayoutOffsets & ChartDesignChanges;
   };
 }
 export interface ChartWorksheet {
@@ -457,6 +511,19 @@ export type ChartData = ChartSource & {
   categories: string[];
   palette?: ChartPalette;
 };
+export type ChartDataInput = ChartSource & Pick<ChartData, 'title' | 'categories' | 'palette'> & { unit?: string };
+export interface ChartItem {
+  id: string;
+  matchID: string;
+  data: ChartData;
+  keepsOriginalPalette?: boolean;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotationDegrees?: number;
+}
+export type ChartOptions = Partial<Omit<ChartItem, 'id' | 'data'>>;
 export interface ChartAsset extends AssetMetadata {
   kind: 'chart';
   chartData: ChartData;
@@ -464,7 +531,7 @@ export interface ChartAsset extends AssetMetadata {
 
 export type StructuredAsset =
   | CodeComponentAsset | CodeAnimationAsset | Scene3DAsset | FlowingBackgroundAsset
-  | TextAsset | ShapeAsset | ChartAsset;
+  | TextAsset | ShapeAsset | ChartAsset | ReactReferenceAsset;
 export const AssetSchema: import('zod').ZodType<StructuredAsset>;
 
 type NativeFrame = { slide: string; x: number; y: number; width: number; height: number };
@@ -504,6 +571,7 @@ export type NativeChartData = { title: string; unit: string } & (
     }
 );
 type NativeOperations = {
+  react_reference: never;
   text: NativeFrame & { op: 'addText'; text: string; fontSize: number; textStyle?: NativeTextStyle };
   shape: NativeFrame & { op: 'addShape'; kind: ShapeKind; fill: string };
   chart: NativeFrame & { op: 'addChart'; data: NativeChartData };
@@ -522,8 +590,8 @@ type NativeOperations = {
 export type NativeOperation = NativeOperations[StructuredAsset['kind']] | NativeChartEdit;
 
 export const CANVAS: Readonly<{ width: 1920; height: 1080 }>;
-export const SCHEMA_VERSION: '0.2';
-export const ASSET_SCHEMA_VERSION: '0.2';
+export const SCHEMA_VERSION: '0.3';
+export const ASSET_SCHEMA_VERSION: '0.3';
 
 export function color(hex: string, opacity?: number): RGBA;
 export function meshGradient(presetOrColors?: MeshPreset | Array<string | RGBA>, options?: Partial<Omit<Gradient, 'stops'>>): Gradient;
@@ -535,6 +603,9 @@ export function setSlidePaintOrder(deck: Document, slideId: string, order: reado
 export function addText(deck: Document, slideId: string, text: string, options?: TextOptions): TextItem;
 export function setTextBoxLayout(deck: Document, slideId: string, textId: string, changes: TextLayoutChanges): TextItem;
 export function addShape(deck: Document, slideId: string, kind?: ShapeKind, options?: ShapeOptions): ShapeItem;
+export function addChart(deck: Document, slideId: string, data: ChartDataInput, options?: ChartOptions): ChartItem;
+export function effectiveGlassFinish(design: Pick<ChartDesign, 'kind' | 'theme' | 'glassFinish'>): ChartGlassFinish;
+export function setElementStyle(design: ChartDesign, style: ChartElementStyle | Record<string, never> | null, elementID: string): ChartDesign;
 export function addImage(deck: Document, slideId: string, bytes: Uint8Array | ArrayBuffer, options: ImageOptions): MediaItem;
 export function validateDocument(doc: unknown): Document;
 export function resolveFormatVersion(doc: Document): number;
@@ -558,6 +629,7 @@ export function inspectSLD(archiveBytes: Uint8Array | ArrayBuffer): {
     title: string;
     textCount: number;
     shapeCount: number;
+    chartCount: number;
     imageCount: number;
     hasBackgroundColor: boolean;
     hasBackgroundGradient: boolean;
@@ -573,14 +645,14 @@ export function createCodeComponentAsset(input: AssetInput & {
   language?: CodeComponentAsset['language'];
   transparentBackground?: boolean;
   parameters?: CodeParameter[];
-}): CodeComponentAsset;
+}): CurrentAsset<CodeComponentAsset>;
 export function createCodeAnimationAsset(input: AssetInput & {
   markup: string;
   stylesheet?: string;
   preserveCreditPosition?: boolean;
   transparentBackground?: boolean;
   editableTextSlots?: EditableTextSlot[];
-}): CodeAnimationAsset;
+}): CurrentAsset<CodeAnimationAsset>;
 export function createScene3DAsset(input: AssetInput & {
   background?: string;
   nodes: Scene3DNodeInput[];
@@ -588,39 +660,46 @@ export function createScene3DAsset(input: AssetInput & {
   camera?: Scene3DCameraInput;
   lighting?: Scene3DLighting;
   timeline?: Scene3DTimeline<Scene3DCameraInput>;
-}): Scene3DAsset;
-export function createFlowingBackgroundAsset(input: AssetInput & { gradient: Gradient }): FlowingBackgroundAsset;
-export function createTextAsset(input: AssetInput & { textItem: AssetTextItem }): TextAsset;
-export function createShapeAsset(input: AssetInput & { shapeItem: AssetShapeItem }): ShapeAsset;
-export function createChartAsset(input: AssetInput & {
-  chartData: ChartSource & Pick<ChartData, 'title' | 'categories' | 'palette'> & { unit?: string };
-}): ChartAsset;
+}): CurrentAsset<Scene3DAsset>;
+export function createFlowingBackgroundAsset(input: AssetInput & { gradient: Gradient }): CurrentAsset<FlowingBackgroundAsset>;
+export function createTextAsset(input: AssetInput & { textItem: DashedTextAsset['textItem'] }): DashedTextAsset;
+export function createTextAsset(input: AssetInput & { textItem: AssetTextItem }): CurrentTextAsset;
+export function createReactReferenceAsset(input: AssetInput & {
+  reactReference: ReactReference;
+  transparentBackground?: boolean;
+}): ReactReferenceAsset;
+export function createShapeAsset(input: AssetInput & { shapeItem: AssetShapeItem }): CurrentAsset<ShapeAsset>;
+export function createChartAsset(input: AssetInput & { chartData: ChartDataInput }): CurrentAsset<ChartAsset>;
 export function setChartCells(asset: ChartAsset, changes: readonly ChartCellEdit[]): ChartAsset;
 export function toNativeChartEdit(asset: ChartAsset, options: {
   slide: string;
   object: string;
   cells?: readonly ChartCellEdit[];
   offsets?: ChartLayoutOffsets;
+  design?: ChartDesignChanges;
 }): NativeChartEdit;
 export function packAsset(asset: StructuredAsset): Uint8Array;
 export type AssetManifest = {
   format: 'studio.slide.asset';
-  schemaVersion: '0.2';
-  kind: StructuredAsset['kind'];
   asset: 'asset.json';
   assetSHA256: string;
-};
+} & (
+  | { schemaVersion: '0.2'; kind: Exclude<StructuredAsset['kind'], 'react_reference'> }
+  | { schemaVersion: typeof ASSET_SCHEMA_VERSION; kind: StructuredAsset['kind'] }
+);
 export function unpackAsset(archiveBytes: Uint8Array | ArrayBuffer): { manifest: AssetManifest; asset: StructuredAsset };
 export function toNativeOperation<Asset extends StructuredAsset>(
   asset: Asset,
   options: NativeOperationOptions
 ): NativeOperations[Asset['kind']];
-export type NativeOperationReport<Asset extends StructuredAsset = StructuredAsset> = {
-  omittedFields: string[];
-} & (
-  | { requiresImport: false; blockedField: null; operation: NativeOperations[Asset['kind']] }
-  | { requiresImport: true; blockedField: string; operation: null }
-);
+export type NativeOperationReport<Asset extends StructuredAsset = StructuredAsset> =
+  Asset extends ReactReferenceAsset
+    ? { omittedFields: []; requiresImport: true; blockedField: 'reactReference'; operation: null }
+    : { omittedFields: string[] } & (
+      | { requiresImport: false; blockedField: null; operation: NativeOperations[Asset['kind']] }
+      | { requiresImport: true; blockedField: string; operation: null }
+    );
+export function nativeOperationReport(asset: ReactReferenceAsset, options?: NativeOperationOptions): NativeOperationReport<ReactReferenceAsset>;
 export function nativeOperationReport<Asset extends StructuredAsset>(
   asset: Asset,
   options: NativeOperationOptions

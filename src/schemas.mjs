@@ -6,8 +6,10 @@ import { ANIMATION_DIAGNOSTICS, ANIMATION_LIMITS, offlineCSS } from './animation
 import { imageError, MAX_IMAGE_BASE64 } from './image.mjs';
 
 export const CANVAS = Object.freeze({ width: 1920, height: 1080 });
-export const SCHEMA_VERSION = '0.2';
-export const ASSET_SCHEMA_VERSION = '0.2';
+export const SCHEMA_VERSION = '0.3';
+export const ASSET_SCHEMA_VERSION = '0.3';
+export const AssetVersionSchema = z.enum(['0.2', ASSET_SCHEMA_VERSION]);
+export const ASSET_PAYLOAD_LIMIT = 2 * 1024 * 1024;
 export const assetGuideMetadata = z.registry();
 
 const nativeWideSize = Object.freeze({ width: 1280, height: 720 });
@@ -103,16 +105,26 @@ export const LineHeightSchema = z.discriminatedUnion('unit', [
   z.strictObject({ unit: z.literal('points'), value: z.number().finite().min(6).max(720) }),
 ]);
 
+const dashWidthMinimum = 0;
+const hasBorderDash = { type: 'object', required: ['borderDash'], properties: { borderDash: true } };
+const dashWidthCondition = {
+  if: hasBorderDash,
+  then: { properties: { borderWidth: { type: 'number', exclusiveMinimum: dashWidthMinimum } } },
+};
+
 export const TextBoxStyleSchema = z.strictObject({
   alignment: z.enum(['left', 'center', 'right', 'justify']),
   background: RGBASchema.optional(),
   border: RGBASchema.optional(),
   borderWidth: z.number().finite().min(0).max(32),
+  borderDash: z.enum(['shortDash', 'longDash', 'dotted', 'dashDot']).optional(),
   typingStyle: TextStyleSchema.optional(),
   lineHeight: LineHeightSchema.optional(),
   balancedWrap: z.boolean().optional(),
   contentLayout: TextContentLayoutSchema.optional(),
-});
+}).refine((box) => box.borderDash === undefined || box.borderWidth > dashWidthMinimum, {
+  path: ['borderWidth'], message: 'borderWidth must be positive when borderDash is set',
+}).meta(dashWidthCondition);
 
 export const TextItemSchema = z
   .object({
@@ -293,12 +305,17 @@ export const TransitionSchema = z
     }
   });
 
+export function defaultSlideObjects(slide) {
+  return [...(slide.mediaItems ?? []), ...(slide.shapeItems ?? []), ...(slide.chartItems ?? []), ...slide.items];
+}
+
 export const SlideSchema = z
   .object({
     id: UUIDSchema,
     title: documentString(512, { nonempty: true, singleLine: true }),
     items: z.array(TextItemSchema).max(10000),
     shapeItems: z.array(ShapeItemSchema).max(10000).optional(),
+    chartItems: z.array(z.lazy(() => ChartItemSchema)).max(10000).optional(),
     mediaItems: z.array(MediaItemSchema).max(10000).optional(),
     layerOrder: z.array(UUIDSchema).max(10000).meta({ uniqueItems: true }).optional(),
     notes: documentString(16384, { nonempty: false }).optional(),
@@ -309,7 +326,7 @@ export const SlideSchema = z
   .strict()
   .superRefine((slide, ctx) => {
     if (slide.layerOrder === undefined) return;
-    const objects = [...(slide.mediaItems ?? []), ...(slide.shapeItems ?? []), ...slide.items];
+    const objects = defaultSlideObjects(slide);
     if (slide.layerOrder.length !== objects.length) {
       ctx.addIssue({ code: 'custom', path: ['layerOrder'], message: 'layerOrder must include every object exactly once' });
       return;
@@ -366,7 +383,7 @@ export const DocumentSchema = z
         });
       }
       const matches = new Set();
-      for (const collection of ['items', 'shapeItems', 'mediaItems']) {
+      for (const collection of ['items', 'shapeItems', 'chartItems', 'mediaItems']) {
         const objects = slide[collection] ?? [];
         totalObjects += objects.length;
         objects.forEach((item, index) => {
@@ -400,7 +417,7 @@ export const DocumentSchema = z
   });
 
 // ============================================================================
-// Layer 2: Structured AI Asset / Component Contract (.sldasset v0.2)
+// Layer 2: Structured AI Asset / Component Contract (.sldasset)
 // Designed to empower AI Agents to generate parameterizable, editable, offline-
 // safe, reusable Slide Studio assets without restricting creative freedom.
 // ============================================================================
@@ -432,7 +449,7 @@ const nativeName = (maxBytes) => utf8String(maxBytes).refine(
 );
 
 const AssetCommonFields = {
-  schemaVersion: z.literal(ASSET_SCHEMA_VERSION),
+  schemaVersion: AssetVersionSchema,
   id: UUIDSchema,
   title: utf8String(120, { nonempty: true, singleLine: true })
     .refine((title) => !/[\p{Cc}\p{Cf}]/u.test(title), 'Title must not contain control characters'),
@@ -650,9 +667,17 @@ export const ChartKindSchema = z.enum([
   'stock', 'surface', 'treemap', 'sunburst', 'histogram', 'pareto', 'box', 'waterfall', 'funnel', 'map',
   'radialGauge', 'rose', 'ridge', 'voxel3D', 'auraQuadrant', 'stream',
 ]);
+export const GLASS_CHART_THEMES = Object.freeze(['clearGlass', 'frostedGlass']);
+export const ChartGlassFinishSchema = z.enum(['engraved', 'segmented', 'shapeOnly']);
+export const ENGRAVED_CHART_KINDS = Object.freeze([
+  'table', 'column', 'bar', 'combo', 'histogram', 'pareto', 'waterfall', 'pie',
+  'doughnut', 'treemap', 'sunburst', 'funnel', 'rose', 'map', 'area', 'stream',
+]);
+export const DETAILED_CHART_VERSION = 180;
 export const ChartThemeSchema = z.enum([
   'obsidianGlow', 'neonAurora', 'nordicGold', 'acidVolt', 'cyberRose', 'nebulaRidge',
   'frostedCobalt', 'etherealAura', 'arcticVoxel', 'solarThermal', 'opticPrism',
+  ...GLASS_CHART_THEMES,
 ]);
 const ChartOffsetSchema = z.number().finite().min(-1.5).max(1.5).nullish();
 export const ChartLayoutOffsetsSchema = z.strictObject({
@@ -665,6 +690,24 @@ const ChartAlignmentSchema = z.enum(['leading', 'center', 'trailing']);
 const ChartFormatSchema = z.enum(['general', 'integer', 'decimal', 'percent', 'currency']);
 const ChartValueSchema = z.number().min(-1e15).max(1e15);
 const ChartIndexSchema = z.number().int().min(0).max(63);
+function dictionary(keySchema, valueSchema, maximum) {
+  const record = z.record(keySchema, valueSchema);
+  return z.preprocess((input, ctx) => {
+    if (input && typeof input === 'object') {
+      const prototype = Object.getPrototypeOf(input);
+      if ((prototype !== Object.prototype && prototype !== null) || Object.hasOwn(input, '__proto__')) {
+        ctx.addIssue({ code: 'custom', message: 'Expected a plain dictionary without prototype keys' });
+        return z.NEVER;
+      }
+      if (maximum !== undefined && Object.keys(input).length > maximum) {
+        ctx.addIssue({ code: 'custom', message: 'Too many entries; maximum is ' + maximum });
+        return z.NEVER;
+      }
+    }
+    return input;
+  }, maximum === undefined ? record : record.meta({ maxProperties: maximum }));
+}
+
 const ChartKeySchema = z.string().regex(/^(0|[1-9]\d{0,4})$/);
 const ChartColorSchema = RGBASchema.safeExtend({ opacity: z.literal(1) });
 const ChartPaletteSchema = z.strictObject({
@@ -673,7 +716,44 @@ const ChartPaletteSchema = z.strictObject({
   series: z.array(ChartColorSchema).length(4),
 });
 
-const ChartDesignSchema = z.strictObject({
+const chartOpacity = z.number().finite().min(0).max(1);
+const barCornerRadius = z.number().finite().min(0).max(40);
+const chartFontSize = z.number().finite().min(6).max(100);
+const styleRequirements = { minProperties: 1 };
+export const ChartElementStyleSchema = z.strictObject({
+  color: RGBASchema.optional(),
+  strokeColor: RGBASchema.optional(),
+  opacity: chartOpacity.optional(),
+  fontSize: chartFontSize.optional(),
+  lineWidth: z.number().finite().min(0).max(15).optional(),
+  scale: z.number().finite().min(0.25).max(3).optional(),
+  barCornerRadius: barCornerRadius.optional(),
+  bold: z.boolean().optional(),
+  italic: z.boolean().optional(),
+  lineStyle: z.enum(['solid', 'dashed', 'dotted']).optional(),
+}).refine(style => Object.values(style).some(value => value !== undefined),
+  'Expected a non-empty chart element style').meta(styleRequirements).register(assetGuideMetadata, styleRequirements);
+
+export const ChartElementIDSchema = z.string().regex(/^(?!__proto__$)[A-Za-z0-9._-]{1,112}$/);
+const maximumStyles = 16384;
+const chartStyles = dictionary(ChartElementIDSchema, ChartElementStyleSchema, maximumStyles)
+  .register(assetGuideMetadata, { maxProperties: maximumStyles });
+export const ChartAppearanceSchema = z.strictObject({
+  glassFinish: ChartGlassFinishSchema.nullish(),
+  bodyOpacity: chartOpacity.nullish(),
+  barCornerRadius: barCornerRadius.nullish(),
+  showXTicks: z.boolean().nullish(),
+  showYTicks: z.boolean().nullish(),
+  elementStyles: chartStyles.nullish(),
+});
+const appearanceKeys = Object.keys(ChartAppearanceSchema.shape);
+const chartDesignChanges = ChartAppearanceSchema.extend({ theme: ChartThemeSchema.nullish() });
+
+export function usesDetailedChartAppearance(design) {
+  return GLASS_CHART_THEMES.includes(design.theme) || appearanceKeys.some(key => design[key] != null);
+}
+
+export const ChartDesignSchema = z.strictObject({
   kind: ChartKindSchema,
   previousChart: ChartKindSchema.optional(),
   chartTitleVisible: z.boolean().optional(),
@@ -686,6 +766,7 @@ const ChartDesignSchema = z.strictObject({
   showLegend: z.boolean(),
   legendPosition: z.enum(['top', 'bottom', 'leading', 'trailing']).optional(),
   ...ChartLayoutOffsetsSchema.shape,
+  ...chartDesignChanges.shape,
   showLabels: z.boolean(),
   grid: z.boolean(),
   showAxis: z.boolean(),
@@ -709,15 +790,14 @@ const ChartDesignSchema = z.strictObject({
   maximum: ChartValueSchema.optional(),
   format: ChartFormatSchema,
   decimals: z.number().int().min(0).max(8),
-  fontSize: z.number().min(6).max(100),
+  fontSize: chartFontSize,
   fontName: utf8String(256, { nonempty: false }),
   colors: z.array(RGBASchema).max(128),
-  theme: ChartThemeSchema.nullish(),
   foreground: RGBASchema.optional(),
   background: RGBASchema.optional(),
   transparentBackground: z.boolean(),
   fillHeader: z.boolean(),
-  plots: z.record(ChartKeySchema.refine((key) => Number(key) < 64), z.enum(['column', 'line', 'area'])),
+  plots: dictionary(ChartKeySchema.refine((key) => Number(key) < 64), z.enum(['column', 'line', 'area'])),
   secondary: z.array(ChartIndexSchema).max(64),
   firstRowHeader: z.boolean(),
   firstColumnHeader: z.boolean(),
@@ -755,20 +835,21 @@ export const ChartEditSchema = z.strictObject({
   object: ChartTargetSchema,
   cells: ChartCellEditsSchema.max(128).optional(),
   offsets: ChartLayoutOffsetsSchema.optional(),
+  design: chartDesignChanges.optional(),
 });
 
 const WorksheetSchema = z.strictObject({
   cells: z.array(z.array(WorksheetCellSchema).min(1).max(64)).min(1).max(1001),
   design: ChartDesignSchema,
-  styles: z.record(ChartKeySchema, CellStyleSchema),
+  styles: dictionary(ChartKeySchema, CellStyleSchema),
   spans: z.array(z.strictObject({
     row: WorksheetRowSchema,
     column: ChartIndexSchema,
     rows: z.number().int().min(1).max(1001),
     columns: z.number().int().min(1).max(64),
   })).max(8192),
-  columnWidths: z.record(ChartKeySchema, z.number().min(2).max(5000)),
-  rowHeights: z.record(ChartKeySchema, z.number().min(2).max(5000)),
+  columnWidths: dictionary(ChartKeySchema, z.number().min(2).max(5000)),
+  rowHeights: dictionary(ChartKeySchema, z.number().min(2).max(5000)),
   categoryColumn: ChartIndexSchema,
   plottedColumns: z.array(ChartIndexSchema).max(63),
 }).refine((sheet) => {
@@ -900,7 +981,7 @@ function matchesWorksheet({ worksheet, categories, series }) {
 }
 
 const ChartNameSchema = nativeName(48);
-const ChartDataSchema = z.strictObject({
+const SimpleChartDataSchema = z.strictObject({
   worksheet: z.never().optional(),
   title: nativeName(128),
   unit: utf8String(24, { nonempty: false }).refine((unit) => !/[\p{Cc}\p{Cf}]/u.test(unit)).default(''),
@@ -939,13 +1020,43 @@ const WorksheetChartDataSchema = z.strictObject({
   worksheet: WorksheetSchema,
 }).refine(matchesWorksheet, 'Chart categories and series must match the native worksheet');
 
-export const ChartAssetSchema = z
-  .object({
-    ...AssetCommonFields,
-    kind: z.literal('chart'),
-    chartData: z.union([ChartDataSchema, WorksheetChartDataSchema]),
-  })
-  .strict();
+export const ChartDataSchema = z.union([SimpleChartDataSchema, WorksheetChartDataSchema]);
+export const ChartItemSchema = z.strictObject({
+  id: UUIDSchema,
+  matchID: UUIDSchema,
+  data: z.union(ChartDataSchema.options.map(schema => schema.safeExtend({ unit: schema.shape.unit.removeDefault() }))),
+  keepsOriginalPalette: z.boolean().optional(),
+  x: ShapeItemSchema.shape.x,
+  y: ShapeItemSchema.shape.y,
+  width: ShapeItemSchema.shape.width,
+  height: z.number().finite().min(18).max(CANVAS.height),
+  rotationDegrees: RotationSchema.optional(),
+}).refine(item => (item.data.worksheet || (item.width >= 320 && item.height >= 220)) &&
+  item.x + item.width <= CANVAS.width && item.y + item.height <= CANVAS.height,
+  'Chart must fit the canvas and meet its minimum size');
+export const ChartOptionsSchema = z.strictObject(ChartItemSchema.shape).omit({ id: true, data: true }).partial();
+
+const detailedDesign = {
+  anyOf: [
+    { required: ['theme'], properties: { theme: { enum: GLASS_CHART_THEMES } } },
+    ...appearanceKeys.map(key => ({ required: [key] })),
+  ],
+};
+export const ChartAssetSchema = z.strictObject({
+  ...AssetCommonFields,
+  kind: z.literal('chart'),
+  chartData: ChartDataSchema,
+}).refine(asset => {
+  const design = asset.chartData.worksheet?.design;
+  return !design || asset.schemaVersion === ASSET_SCHEMA_VERSION ||
+    (!GLASS_CHART_THEMES.includes(design.theme) && !appearanceKeys.some(key => Object.hasOwn(design, key)));
+}, { path: ['schemaVersion'], message: 'Detailed chart appearance requires schemaVersion 0.3' })
+  .meta({
+    if: { properties: { chartData: { required: ['worksheet'], properties: {
+      worksheet: { properties: { design: detailedDesign } },
+    } } } },
+    then: { properties: { schemaVersion: { const: ASSET_SCHEMA_VERSION } } },
+  });
 
 const AssetShapeShadowSchema = z.strictObject({
   color: RGBASchema,
@@ -1061,7 +1172,13 @@ const AssetTextBoxSchema = TextBoxStyleSchema.safeExtend({
       rule: FluidRuleSchema,
     }).optional(),
   }).optional(),
-});
+}).meta(dashWidthCondition);
+
+const dashedTextItem = {
+  type: 'object',
+  required: ['boxStyle'],
+  properties: { boxStyle: hasBorderDash },
+};
 
 export const TextAssetSchema = z
   .object({
@@ -1079,16 +1196,113 @@ export const TextAssetSchema = z
         path: ['textRuns'], message: 'Concatenated textRuns text must exactly match item text',
       }),
   })
-  .strict();
+  .strict()
+  .refine((asset) => asset.schemaVersion === ASSET_SCHEMA_VERSION || asset.textItem.boxStyle?.borderDash === undefined, {
+    path: ['textItem', 'boxStyle', 'borderDash'],
+    message: `borderDash requires schemaVersion ${ASSET_SCHEMA_VERSION}`,
+  })
+  .meta({
+    if: { properties: { textItem: dashedTextItem } },
+    then: { properties: { schemaVersion: { const: ASSET_SCHEMA_VERSION } } },
+  });
+
+const referenceKeyPattern = /^(?!\.{1,2}$)(?!.*(?:^|[.:\[\]])(?:__proto__|prototype|constructor)(?:$|[.:\[\]]))[^/\\\u0000-\u001f\u007f-\u009f]+$/;
+const referenceKey = (limit) => documentString(limit).min(1).max(limit)
+  .regex(referenceKeyPattern, 'Expected a data key, not a path or prototype property');
+const referenceText = documentString(8192, { nonempty: false }).max(8192)
+  .regex(/^[^\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]*$/, 'Expected plain text')
+  .refine((text) => !/\p{Cf}/u.test(text), 'Text must not contain format controls');
+
+const unitFraction = z.number().min(0).max(1);
+const positiveFraction = unitFraction.positive();
+const cropSelection = z.tuple([
+  z.tuple([unitFraction, unitFraction]),
+  z.tuple([positiveFraction, positiveFraction]),
+]).refine(([[left, top], [width, height]]) => left + width <= 1 && top + height <= 1,
+  'Crop selection must fit inside the image');
+
+const CreativeImageSchema = z.strictObject({
+  name: documentString(720).min(1).max(720),
+  origin: documentString(ASSET_PAYLOAD_LIMIT).regex(/^https?:\/\/[^\s\\/][^\s\\]*$/).refine((origin) => {
+    if (/[\p{Cc}\p{Cf}]/u.test(origin)) return false;
+    try {
+      const url = new URL(origin);
+      return Boolean(url.hostname) && (url.protocol === 'https:' || url.protocol === 'http:');
+    } catch {
+      return false;
+    }
+  }, 'Expected an HTTP or HTTPS origin').optional(),
+  bytes: z.string().min(4).max(ASSET_PAYLOAD_LIMIT).regex(/^(?:iVBORw0KGgo|\/9j\/)[A-Za-z0-9+/]*={0,2}$/).superRefine((bytes, ctx) => {
+    const error = imageError(bytes.startsWith('iVBORw0KGgo') ? 'png' : 'jpeg', bytes);
+    if (error) ctx.addIssue({ code: 'custom', message: error });
+  }).meta({ contentEncoding: 'base64' }),
+  crop: z.strictObject({
+    focusX: unitFraction,
+    focusY: unitFraction,
+    zoom: z.number().min(1).max(3),
+    selection: cropSelection.optional(),
+  }),
+});
+
+const CreativeImageItemSchema = z.strictObject({
+  id: referenceKey(100),
+  originalIndex: z.number().int().min(0).max(159).optional(),
+  aspect: z.number().min(0.1).max(10).optional(),
+  isIcon: z.boolean().optional(),
+  replacement: CreativeImageSchema.optional(),
+}).refine((item) => item.originalIndex !== undefined || item.replacement !== undefined,
+  'Expected originalIndex or replacement').meta({
+  anyOf: [
+    { required: ['originalIndex'], properties: { originalIndex: true } },
+    { required: ['replacement'], properties: { replacement: true } },
+  ],
+});
+
+const CreativeImagesSchema = dictionary(referenceKey(96), z.array(CreativeImageItemSchema).max(160), 16)
+  .superRefine((groups, ctx) => {
+    const ids = new Set();
+    let count = 0;
+    for (const [group, items] of Object.entries(groups)) {
+      count += items.length;
+      if (count > 160) {
+        ctx.addIssue({ code: 'custom', message: 'At most 160 image items across all groups' });
+        return;
+      }
+      items.forEach((item, index) => {
+        const id = item.id.normalize('NFC');
+        if (ids.has(id)) ctx.addIssue({ code: 'custom', path: [group, index, 'id'], message: 'Duplicate image item ID' });
+        ids.add(id);
+      });
+    }
+  });
+
+export const ReactReferenceAssetSchema = z.strictObject({
+  ...AssetCommonFields,
+  schemaVersion: z.literal(ASSET_SCHEMA_VERSION),
+  kind: z.literal('react_reference'),
+  transparentBackground: z.boolean().optional(),
+  reactReference: z.strictObject({
+    name: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,119}$/),
+    revision: z.string().regex(/^[0-9a-f]{40}$/),
+    variant: z.enum(['JS-CSS', 'JS-TW', 'TS-CSS', 'TS-TW']),
+    text: referenceText.optional(),
+    textParameters: dictionary(referenceKey(320), referenceText, 160)
+      .refine((values) => Object.values(values).reduce((sum, value) => sum + utf8Bytes(value), 0) <= 131072,
+        'Text parameter values exceed 131072 UTF-8 bytes').optional(),
+    creativeTrigger: z.enum(['click', 'hover']).optional(),
+    creativeImages: CreativeImagesSchema.optional(),
+  }),
+});
 
 export const AssetSchema = z.discriminatedUnion('kind', [
+  TextAssetSchema,
   CodeComponentAssetSchema,
   CodeAnimationAssetSchema,
   Scene3DAssetSchema,
   FlowingBackgroundAssetSchema,
   ChartAssetSchema,
   ShapeAssetSchema,
-  TextAssetSchema,
+  ReactReferenceAssetSchema,
 ]);
 
 const catalogFields = ['id', 'author', 'license', 'description', 'tags', 'recommendedSize'];
@@ -1100,4 +1314,5 @@ export const NATIVE_OMITTED_FIELDS = Object.freeze({
   chart: [...catalogFields, 'title'],
   shape: [...catalogFields, 'title', 'shapeItem.id', 'shapeItem.matchID'],
   text: [...catalogFields, 'title', 'textItem.id', 'textItem.morphID'],
+  react_reference: [],
 });

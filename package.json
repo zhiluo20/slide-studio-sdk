@@ -1,6 +1,6 @@
 {
   "name": "@slidestudio/sdk",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Open developer & AI agent SDK for creating portable, editable Slide Studio presentations and structured reusable assets",
   "type": "module",
   "license": "Apache-2.0",
@@ -13,9 +13,11 @@
       "types": "./src/index.d.ts",
       "import": "./src/index.mjs"
     },
-    "./schema": "./schemas/document-v0.2.schema.json",
+    "./schema": "./schemas/document-v0.3.schema.json",
+    "./schema/v0.2": "./schemas/document-v0.2.schema.json",
     "./schema/v0.1": "./schemas/document-v0.1.schema.json",
-    "./schema/asset": "./schemas/asset-v0.2.schema.json",
+    "./schema/asset": "./schemas/asset-v0.3.schema.json",
+    "./schema/asset/v0.2": "./schemas/asset-v0.2.schema.json",
     "./cli/authoring": "./bin/authoring.mjs",
     "./cli/local-files": "./bin/local-files.mjs"
   },
@@ -36,8 +38,11 @@
     "bin/slide-studio-sdk.mjs",
     "schemas/asset-v0.2.guide.json",
     "schemas/asset-v0.2.schema.json",
+    "schemas/asset-v0.3.guide.json",
+    "schemas/asset-v0.3.schema.json",
     "schemas/document-v0.1.schema.json",
     "schemas/document-v0.2.schema.json",
+    "schemas/document-v0.3.schema.json",
     "scripts/conformance.mjs",
     "scripts/device-fixtures.mjs",
     "scripts/exchange-fixtures.mjs",

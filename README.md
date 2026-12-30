@@ -11,7 +11,7 @@
   <a href="LICENSE"><img src="docs/badges/license.svg" alt="SDK license: Apache-2.0"></a>
   <a href="package.json"><img src="docs/badges/node.svg" alt="JavaScript and CLI: Node.js 20+"></a>
   <a href="python/README.md"><img src="docs/badges/python.svg" alt="Optional Python SDK: Python 3.9+"></a>
-  <a href="docs/FORMAT.md"><img src="docs/badges/format.svg" alt="Exchange format 0.2"></a>
+  <a href="docs/FORMAT.md"><img src="docs/badges/format.svg" alt="Exchange format 0.3"></a>
 </p>
 
 <p align="center">
@@ -104,12 +104,12 @@
 
 The gallery shows the SDK’s HTML previews. Afterglow layers gradient ellipses to approximate the native template’s rim light. These previews show layout only. Native playback and tap interactions haven’t been verified.
 
-Look for `slidestudio-sdk-0.2.0.tgz` and `SHA256SUMS` under [GitHub Releases](https://github.com/zhiluo20/slide-studio-sdk/releases). Compare the archive’s SHA-256 with the matching line before installing. The automatic source download does not bundle dependencies. If the attachments are not listed, use [the source instructions](#from-source).
+Look for `slidestudio-sdk-0.3.0.tgz` and `SHA256SUMS` under [GitHub Releases](https://github.com/zhiluo20/slide-studio-sdk/releases). Compare the archive’s SHA-256 with the matching line before installing. The automatic source download does not bundle dependencies. If the attachments are not listed, use [the source instructions](#from-source).
 
-Put the **0.2.0 core archive** in an empty directory and run with Node.js 20+:
+Put the **0.3.0 core archive** in an empty directory and run with Node.js 20+:
 
 ```sh
-npm install --prefix . --offline --ignore-scripts --no-audit --no-fund ./slidestudio-sdk-0.2.0.tgz
+npm install --prefix . --offline --ignore-scripts --no-audit --no-fund ./slidestudio-sdk-0.3.0.tgz
 node node_modules/@slidestudio/sdk/examples/featured.mjs --lang en
 ```
 
@@ -127,9 +127,9 @@ In a [source checkout](#from-source) with dependencies installed, run `node exam
 
 Open either HTML file locally and use the arrow keys to change slides. The data and interview are fictional. Each of the four `.sldasset` files has its own editable worksheet. **Editing a worksheet does not update the deck’s shapes or text.**
 
-The [Apache-2.0](LICENSE) open-source core supports exchange format 0.2 and includes JavaScript, TypeScript declarations, Python, JSON Schemas and the `slide-studio-sdk` CLI. You can generate files without an editor, model or server. The [optional MCP adapter](#optional-mcp-adapter) and its protocol dependencies ship separately.
+The [Apache-2.0](LICENSE) core includes JavaScript, TypeScript declarations, Python, JSON Schemas and the `slide-studio-sdk` CLI. You can generate files without an editor, model or server. The [optional MCP adapter](#optional-mcp-adapter) and its protocol dependencies ship separately.
 
-The 0.2.0 distribution uses GitHub attachments, not npm or PyPI.
+The 0.3.0 distribution uses GitHub attachments, not npm or PyPI.
 
 ## Edit in Slide Studio
 
@@ -158,11 +158,11 @@ Slide Studio may compress eligible audio or video only when you choose **Preview
 
 ### Speaker recordings · native app in development
 
-This is **not a feature of SDK 0.2.0**. Saving a recording with a native deck for the first time requires document format v176. Decks without recordings do not need an upgrade for this feature.
+This is **not a feature of SDK 0.3.0**. Saving a recording with a native deck for the first time requires document format v176. Decks without recordings do not need an upgrade for this feature.
 
 Recording a new take keeps earlier takes intact. The app associates each AAC/M4A segment with a stable slide ID and a recording interval. In **A → B → A**, the two visits to A stay in order. When you select a take for the whole session, changing slides plays audio only from that take.
 
-SDK 0.2.0 cannot read or write these protected fields. If the SDK rejects a file, **keep the original**. Do not lower its version or remove entries to make it open. See the [recording example and exchange limits](docs/FORMAT.md#native-recordings).
+SDK 0.3.0 cannot read or write these protected fields. If the SDK rejects a file, **keep the original**. Do not lower its version or remove entries to make it open. See the [recording example and exchange limits](docs/FORMAT.md#native-recordings).
 
 ### App picks
 
@@ -198,7 +198,7 @@ For a shorter example, run `node examples/harbor.mjs`. [Tidal Harbor](examples/h
 
 ### JavaScript API
 
-The examples below use source-relative imports. After installing the core attachment, import from `@slidestudio/sdk` instead of `./src/index.mjs`.
+The examples below use source-relative imports. An installed core uses `@slidestudio/sdk` instead of `./src/index.mjs`. Use the source version for 0.3 features.
 
 ```js
 import { createDeck, addText, addSlide, packSLD, renderHTML } from './src/index.mjs';
@@ -219,8 +219,15 @@ await writeFile('hello.html', renderHTML(deck), { flag: 'wx' });
 
 ## What travels in each file
 
-- **Document (`.sld`)**: editable text runs, padding, alignment, line height, embedded PNG/JPEG images, ten shape kinds, gradients and flowing mesh backgrounds, object order, notes, Morph matching and basic transition metadata. Use `setTextBoxLayout` for individual changes and `setSlidePaintOrder` with all object IDs, back to front.
-- **Reusable asset (`.sldasset`)**: one text box, vector shape, chart or worksheet, code animation, code component, 3D scene or gradient background. These [seven asset kinds](schemas/asset-v0.2.guide.json) are separate files, not extensions to the document JSON.
+- **Portable document (`.sld`)**: the [0.3 document subset](schemas/document-v0.3.schema.json) covers editable text runs, padding, alignment, line height, embedded PNG/JPEG images, ten shape kinds, editable charts and worksheets, gradients and flowing mesh backgrounds, object order, notes, Morph matching and basic transition metadata. Use `setTextBoxLayout` for individual changes and `setSlidePaintOrder` with all object IDs, back to front.
+- **Reusable asset (`.sldasset`)**: the [eight asset kinds](schemas/asset-v0.3.guide.json) are `text`, `shape`, `chart`, `code_animation`, `code_component`, `scene_3d`, `flowing_background` and `react_reference`. A package carries one asset, not an extra field to paste into a slide. Builders write `0.3`. The SDK also reads valid `0.2` assets and preserves their version on repacking. The manifest and payload must agree.
+- **Native document (`.sld`)**: Slide Studio can save more than the portable subset. A React reference binding in the native deck requires **v178**. Keep that deck in the app; exporting a reference does not change normal Save or Save As.
+
+### Dashed borders and React references
+
+For a text box, set `borderWidth: 2, borderDash: 'dashDot'` in `addText` or `setTextBoxLayout`. Choose `shortDash`, `longDash`, `dotted` or `dashDot` with a positive width up to 32. A portable deck with a dashed border uses **v177**, or **v180** if it also uses detailed chart appearance. For a single text asset, the same setting requires schema `0.3` and full package import.
+
+To reuse a React Bits component, use `createReactReferenceAsset`. The package identifies the local component by name, revision and variant. It can carry text, parameters, trigger settings and your replacement images, but **not the component program**. If the recipient lacks the matching version, Slide Studio reports it rather than downloading code. Use the Mac app’s offline compiler for parameter, image or trigger changes. The CLI cannot compile those edits. For modified component source, keep the complete native deck. See [React reference import](docs/FORMAT.md#react-references).
 
 ### Add an image to a document
 
@@ -269,6 +276,47 @@ node bin/slide-studio-sdk.mjs unpack-asset revised.sldasset revised.json
 
 The [edits](examples/chart-edits.json) rename a column, change 28 to 31 and mark a missing reading. The SDK rebuilds the plotted series and keeps the chart's explicit title and legend positions. Use `toNativeOperation` to propose a new chart or `toNativeChartEdit` to change cells or offsets on an existing one. See [worksheet editing](docs/FORMAT.md#editing-chart-cells) for the JS and Python APIs.
 
+### Give one bar square corners
+
+Use the same worksheet in a standalone asset and a slide. From the SDK root:
+
+```js
+import { readFileSync } from 'node:fs';
+import { addChart, createChartAsset, createDeck, packAsset, packSLD, setElementStyle } from './src/index.mjs';
+
+const chart = createChartAsset(JSON.parse(readFileSync('examples/chart-layout.json', 'utf8')));
+const design = chart.chartData.worksheet.design;
+Object.assign(design, {
+  kind: 'column', theme: 'frostedGlass', glassFinish: 'shapeOnly', bodyOpacity: 0.7,
+  showXTicks: false, showYTicks: true, barCornerRadius: 12,
+});
+setElementStyle(design, { barCornerRadius: 0 }, 'column.dataMark.0.0');
+const deck = createDeck('Ports');
+const placed = addChart(deck, deck.slides[0].id, chart.chartData);
+const assetBytes = packAsset(chart);
+const deckBytes = packSLD(deck);
+```
+
+`clearGlass` is transparent glass; `frostedGlass` is frosted glass. `bodyOpacity` (0–1) controls the chart body independently of the background. The X/Y switches control short tick marks, not labels. Marks default to visible on supported axes and disappear with the axis.
+
+For either glass theme, `worksheet.design.glassFinish` supports a laser-engraved rectangular panel (`engraved`), individual pieces (`segmented`) or a single glass silhouette (`shapeOnly`). With `shapeOnly` the chart body shares one continuous highlight without a rectangular backing. A pie reads as a single glass disk, not separately lit slices. This is a chart setting, not a theme or an element style. A choice stays in effect when you switch chart kinds. Omit it on a new chart to follow that kind’s default; send `design: { glassFinish: null }` in a chart edit to clear an override. Omitting the field in a patch leaves it unchanged. Use `effectiveGlassFinish(design)` to read the result without adding a field to the worksheet.
+
+Columns, bars, pies, doughnuts and tables default to an engraved panel. A line chart defaults to separate pieces. See the [complete list](docs/FORMAT.md#chart-appearance). A non-null finish requires a v180 document, even without other new settings. `shapeOnly` is always an explicit choice. It does not change `transparentBackground`, the chart data or any element override.
+
+Set `barCornerRadius` to 0 for square corners or a positive number up to 40 for rounded corners. At chart level, `null` resets the radius. Inside an element style, omit the radius to inherit it; `null` is invalid. Pass `null` or `{}` to `setElementStyle` to remove the entire override. Use the ID returned by the native scene for the target chart. Element colors require a full RGBA object, not a hex string.
+
+Detailed appearance requires a **0.3** asset or **v180** document. The SDK HTML preview displays chart data as a table; check rendering and hit testing in the app. See [chart appearance](docs/FORMAT.md#chart-appearance) for fields, bounds and edit semantics.
+
+### Chart colors, multiple selection and frames
+
+To give every label a common color but highlight one title, set `group.allText` and `group.title` in `worksheet.design.elementStyles`, then set `color` on the title’s own ID. The native renderer uses the **individual color → matching group → all text → theme** order. Non-text marks skip the all-text step.
+
+- Text groups: `group.title` (chart title), `group.legendText` (legend text), `group.dataLabel` (data labels), `group.xTitle` and `group.yTitle` (axis titles), `group.xTickLabel` and `group.yTickLabel` (tick labels, not tick marks). Use `group.dataMark` for plotted shapes.
+- A text ID’s `color` is the lettering. Use `frame.<native text ID>` for its background and border. For ordinary shapes and lines, style the element ID itself.
+- `frame.chart` sets the outer border with `strokeColor`, `lineWidth` and `lineStyle`. Only `shapeOnly` uses its `color` to fill the clipped chart silhouette without a rectangular backing. Other finishes use `design.background` and `design.transparentBackground` for the chart fill.
+
+On Mac, hold ⌘ while selecting multiple chart elements. The selection itself is not saved. For a batch edit, update each selected ID in a copy of the complete map and pass it to `toNativeChartEdit`. The SDK keeps dotted keys intact. See [examples and the key table](docs/FORMAT.md#chart-color-groups-and-frames).
+
 ## Local tools
 
 After installing the core attachment, run `node node_modules/@slidestudio/sdk/bin/slide-studio-sdk.mjs schema both`. From a source checkout, use the following commands:
@@ -288,10 +336,10 @@ Use `schema document`, `schema asset` or `schema both` to read the local definit
 
 ## Optional MCP adapter
 
-For Claude Code and other stdio clients, use the **separate adapter attachment** with Node.js 22.12+. Check `slidestudio-mcp-0.2.0.tgz` against the same `SHA256SUMS`. It bundles the matching core and runtime dependencies, so it can be installed on its own.
+For Claude Code and other stdio clients, use the **separate adapter attachment** with Node.js 22.12+. Check `slidestudio-mcp-0.3.0.tgz` against the same `SHA256SUMS`. It bundles the matching core and runtime dependencies, so it can be installed on its own.
 
 ```sh
-npm install --prefix . --offline --ignore-scripts --no-audit --no-fund ./slidestudio-mcp-0.2.0.tgz
+npm install --prefix . --offline --ignore-scripts --no-audit --no-fund ./slidestudio-mcp-0.3.0.tgz
 node node_modules/@slidestudio/mcp/bin/verify-stdio.mjs
 ```
 

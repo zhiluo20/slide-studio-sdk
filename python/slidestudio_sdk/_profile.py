@@ -9,8 +9,9 @@ from . import _images
 from ._archive import DOCUMENT_LIMIT
 
 CANVAS = {"width": 1920, "height": 1080}
-SCHEMA_VERSION = "0.2"
-ASSET_SCHEMA_VERSION = "0.2"
+SCHEMA_VERSION = "0.3"
+ASSET_SCHEMA_VERSION = "0.3"
+DASHED_TEXT_FORMAT_VERSION = 177
 HEX_COLOR = re.compile(r"#[0-9A-Fa-f]{6}")
 _UUID = re.compile(r"[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}")
 _LINE_BREAK = re.compile(r"[\r\n\v\f\x85\u2028\u2029]")
@@ -142,11 +143,11 @@ def gradient(value: dict) -> None:
             raise ValueError("Only linear gradients support a nonzero axis")
 
 
-def frame(value: dict, *, chart: bool = False, pasteboard: bool = False) -> None:
+def frame(value: dict, *, minimum: tuple[int, int] = (24, 24), pasteboard: bool = False) -> None:
     right = 5760 if pasteboard else CANVAS["width"]
     bottom = 3240 if pasteboard else CANVAS["height"]
-    number(value["width"], "width", 320 if chart else 24, right)
-    number(value["height"], "height", 220 if chart else 24, bottom)
+    number(value["width"], "width", minimum[0], right)
+    number(value["height"], "height", minimum[1], bottom)
     number(value["x"], "x", -3840 if pasteboard else 0, right)
     number(value["y"], "y", -2160 if pasteboard else 0, bottom)
     if value["x"] + value["width"] > right or value["y"] + value["height"] > bottom:
@@ -207,7 +208,7 @@ def _fluid_typography(value: dict) -> None:
 
 
 def box_style(style: dict, *, asset: bool = False) -> int:
-    optional = "background border typingStyle lineHeight balancedWrap contentLayout"
+    optional = "background border borderDash typingStyle lineHeight balancedWrap contentLayout"
     fields(style, "boxStyle", "alignment borderWidth", optional + (" fluidTypography" if asset else ""))
     if "fluidTypography" in style:
         _fluid_typography(style["fluidTypography"])
@@ -215,6 +216,12 @@ def box_style(style: dict, *, asset: bool = False) -> int:
         raise ValueError("Invalid text alignment")
     version = 116 if style["alignment"] == "justify" else 28
     number(style["borderWidth"], "borderWidth", 0, 32)
+    if "borderDash" in style:
+        if style["borderDash"] not in ("shortDash", "longDash", "dotted", "dashDot"):
+            raise ValueError("textItem.boxStyle.borderDash: unsupported dash pattern")
+        if style["borderWidth"] == 0:
+            raise ValueError("textItem.boxStyle.borderDash requires a positive borderWidth")
+        version = DASHED_TEXT_FORMAT_VERSION
     for key in ("border", "background"):
         if key in style:
             rgba(style[key], key)
@@ -409,6 +416,8 @@ def _transition(value: dict) -> None:
 
 
 def document_version(deck: dict) -> int:
+    from ._chart import chart_item
+
     fields(deck, "document", "slides", "mediaAssets")
     array(deck["slides"], "slides", 1, 500)
     version = 1
@@ -417,10 +426,10 @@ def document_version(deck: dict) -> int:
     instances = asset_ids.copy()
     referenced = set()
     collections = (("items", text_item, "morphID"), ("shapeItems", shape_item, "matchID"),
-                   ("mediaItems", _media_item, "matchID"))
+                   ("chartItems", chart_item, "matchID"), ("mediaItems", _media_item, "matchID"))
     for index, slide in enumerate(deck["slides"]):
         fields(slide, f"slides[{index}]", "id title items",
-               "shapeItems mediaItems notes backgroundColor backgroundGradient incomingTransition layerOrder")
+               "shapeItems chartItems mediaItems notes backgroundColor backgroundGradient incomingTransition layerOrder")
         slide_id = identifier(slide["id"], "slide.id")
         if slide_id in instances:
             raise ValueError("Duplicate instance ID")

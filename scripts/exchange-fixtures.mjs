@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { ChartGlassFinishSchema, ChartThemeSchema, GLASS_CHART_THEMES, worksheetCache } from '../src/schemas.mjs';
 import {
   createDeck, addSlide, addText, addShape, setSlideBackground, setSlidePaintOrder, meshGradient, color,
   createCodeComponentAsset, createCodeAnimationAsset, createScene3DAsset, createFlowingBackgroundAsset,
@@ -12,6 +13,65 @@ export function chartLayoutFixture() {
 
 export function chartEdits() {
   return JSON.parse(readFileSync(new URL('../examples/chart-edits.json', import.meta.url), 'utf8'));
+}
+
+export function chartAppearance(kind, transparent) {
+  const bars = kind === 'column' || kind === 'bar';
+  return {
+    bodyOpacity: transparent ? 0 : 0.65,
+    showXTicks: !transparent,
+    showYTicks: transparent,
+    ...(bars ? { barCornerRadius: transparent ? 0 : 40 } : {}),
+    elementStyles: {
+      [`${kind}.title.0`]: { color: color('#36AACC', 0.8), fontSize: 24, bold: false, italic: true },
+      [`${kind}.xTick.0`]: { strokeColor: color('#EF7800'), lineWidth: 0, lineStyle: 'dotted' },
+      [`${kind}.dataMark.0.0`]: {
+        opacity: 0, scale: 1.25, lineStyle: 'dashed',
+        ...(bars ? { barCornerRadius: transparent ? 12.5 : 0 } : {}),
+      },
+    },
+  };
+}
+
+export function appendChartMatrix(deck) {
+  const kinds = [
+    'radialGauge', 'rose', 'ridge', 'voxel3D', 'auraQuadrant', 'stream', 'column', 'bar',
+    'pie', 'doughnut', 'table', 'line',
+  ];
+  const variants = ChartThemeSchema.options.flatMap(theme => {
+    const finishes = GLASS_CHART_THEMES.includes(theme) ? [undefined, ...ChartGlassFinishSchema.options, null] : [undefined];
+    return finishes.map(glassFinish => ({ theme, glassFinish }));
+  });
+  const transparency = [false, true];
+  const template = chartLayoutFixture();
+  const cases = [];
+  for (const { theme, glassFinish } of variants) {
+    for (const transparentBackground of transparency) {
+      const label = glassFinish === undefined ? 'default' : glassFinish ?? 'reset';
+      const page = addSlide(deck, [theme, label, transparentBackground ? 'transparent' : 'opaque'].join(' '));
+      for (const [index, kind] of kinds.entries()) {
+        const asset = structuredClone(template);
+        const { worksheet } = asset.chartData;
+        Object.assign(worksheet.design, { kind, theme, transparentBackground });
+        if (glassFinish !== undefined) worksheet.design.glassFinish = glassFinish;
+        if (GLASS_CHART_THEMES.includes(theme) || kind === 'column' || kind === 'bar') {
+          Object.assign(worksheet.design, chartAppearance(kind, transparentBackground));
+        }
+        if (kind === 'auraQuadrant') {
+          const weights = [52, 78, 44, 64];
+          worksheet.cells[0].push('权重');
+          weights.forEach((weight, row) => worksheet.cells[row + 1].push(String(weight)));
+          worksheet.plottedColumns.push(3);
+        }
+        const cache = worksheetCache(worksheet);
+        if (!cache) throw new Error('Invalid matrix worksheet: ' + kind);
+        Object.assign(asset.chartData, cache);
+        const frame = { x: 40 + index % 4 * 470, y: 40 + Math.floor(index / 4) * 350, width: 430, height: 300 };
+        cases.push({ asset, slide: page.id, frame });
+      }
+    }
+  }
+  return { cases, count: kinds.length * variants.length * transparency.length };
 }
 
 export function exchangeFixtures() {

@@ -11,7 +11,7 @@
   <a href="LICENSE"><img src="docs/badges/license.svg" alt="SDK 许可证：Apache-2.0"></a>
   <a href="package.json"><img src="docs/badges/node.svg" alt="JavaScript 和命令行：Node.js 20+"></a>
   <a href="python/README.md"><img src="docs/badges/python.svg" alt="可选 Python SDK：Python 3.9+"></a>
-  <a href="docs/FORMAT.md"><img src="docs/badges/format.svg" alt="交换格式 0.2"></a>
+  <a href="docs/FORMAT.md"><img src="docs/badges/format.svg" alt="交换格式 0.3"></a>
 </p>
 
 <p align="center">
@@ -104,12 +104,12 @@
 
 上方画廊来自 SDK 的 HTML 预览。《余晖》用多层渐变椭圆近似原生模板的轮廓光。预览只供检查版式，未验证原生播放或点按交互。
 
-在 [GitHub Releases](https://github.com/zhiluo20/slide-studio-sdk/releases) 查找 `slidestudio-sdk-0.2.0.tgz` 和 `SHA256SUMS`，安装前核对核心包的 SHA-256。GitHub 自动生成的源码压缩包不含运行依赖。若尚未列出附件，可[从源码运行](#从源码运行)。
+在 [GitHub Releases](https://github.com/zhiluo20/slide-studio-sdk/releases) 查找 `slidestudio-sdk-0.3.0.tgz` 和 `SHA256SUMS`，安装前核对核心包的 SHA-256。GitHub 自动生成的源码压缩包不含运行依赖。若尚未列出附件，可[从源码运行](#从源码运行)。
 
-将 **0.2.0 核心包**放入空目录，用 Node.js 20+ 运行：
+将 **0.3.0 核心包**放入空目录，用 Node.js 20+ 运行：
 
 ```sh
-npm install --prefix . --offline --ignore-scripts --no-audit --no-fund ./slidestudio-sdk-0.2.0.tgz
+npm install --prefix . --offline --ignore-scripts --no-audit --no-fund ./slidestudio-sdk-0.3.0.tgz
 node node_modules/@slidestudio/sdk/examples/featured.mjs --lang zh
 ```
 
@@ -127,9 +127,9 @@ node node_modules/@slidestudio/sdk/examples/featured.mjs --lang zh
 
 用浏览器打开 HTML，按左右方向键翻页。示例数据和访谈均为虚构。四件 `.sldasset` 素材各有独立的可编辑工作表，**修改工作表不会自动更新文稿中的形状或文字**。
 
-SDK 开源核心采用 [Apache-2.0](LICENSE) 许可，支持 0.2 交换格式，提供 JavaScript、TypeScript 声明、Python、JSON Schema 和 `slide-studio-sdk` 命令行工具。生成文件无需编辑器、模型或服务。[可选 MCP 适配器](#可选-mcp-适配器)及其协议依赖单独打包。
+SDK 开源核心采用 [Apache-2.0](LICENSE) 许可，提供 JavaScript、TypeScript 声明、Python、JSON Schema 和 `slide-studio-sdk` 命令行工具。生成文件无需编辑器、模型或服务。[可选 MCP 适配器](#可选-mcp-适配器)及其协议依赖单独打包。
 
-0.2.0 使用 GitHub Release 附件分发，不通过 npm 或 PyPI 发布。
+0.3.0 使用 GitHub Release 附件分发，不通过 npm 或 PyPI 发布。
 
 ## 在意映工坊继续编辑
 
@@ -158,11 +158,11 @@ SDK 和 MCP 都不能解码或导入 `.sldshow`。请保留可编辑的 `.sld` �
 
 ### 演讲录音（原生新版开发中）
 
-这不是 SDK 0.2.0 的功能。首次将录音保存到原生文稿时，文稿格式才需要 v176。没有录音的稿件不会因此升级。
+这不是 SDK 0.3.0 的功能。首次将录音保存到原生文稿时，文稿格式才需要 v176。没有录音的稿件不会因此升级。
 
 重录会新增整场版本，不覆盖旧版。每段录音（AAC 音频、M4A 容器）按稳定的幻灯片 ID 和录制时间段关联。例如 **A → B → A** 会按顺序保留两次访问 A 的片段。选定整场版本后，翻页只播放该版本，不从其他版本补播。
 
-SDK 0.2.0 不能打包或解码这些受保护字段。遇到超出交换范围的文件，SDK 会拒绝读取。请**保留原件**，不要改低版本号或删除内容后重新打包。参见[录制顺序与交换边界](docs/FORMAT.md#native-recordings)。
+SDK 0.3.0 不能打包或解码这些受保护字段。遇到超出交换范围的文件，SDK 会拒绝读取。请**保留原件**，不要改低版本号或删除内容后重新打包。参见[录制顺序与交换边界](docs/FORMAT.md#native-recordings)。
 
 ### App 精选
 
@@ -199,7 +199,7 @@ node bin/slide-studio-sdk.mjs html sample.sld preview.html
 
 ## 创建、编辑、复用
 
-以下代码从源码目录导入。若已安装核心附件，把 `./src/index.mjs` 换成 `@slidestudio/sdk`。
+以下代码从源码目录导入。若已安装核心附件，把 `./src/index.mjs` 换成 `@slidestudio/sdk`。使用 0.3 功能时请以当前源码为准。
 
 ```js
 import { writeFile } from 'node:fs/promises';
@@ -246,21 +246,70 @@ JavaScript 用 `setChartCells(asset, changes)`，Python 用 `set_chart_cells(ass
 
 手动移动过标题和图例的图表可以直接生成 `addChart` 提案。要修改**已有**图表，用 `toNativeChartEdit` 或 `to_native_chart_edit` 生成 `setChartData` 提案。四个偏移均在 −1.5 到 1.5 之间，省略某轴表示不改，`0` 是明确的手动位置，`null`（Python 为 `None`）清除该轴的偏移。旧版原生提案接口若不识别这四个字段，请用 `import-asset` 插入完整素材；插入会新建对象。详见[坐标和导入规则](docs/FORMAT.md#editing-chart-cells)。
 
+### 让一根柱子使用直角
+
+在 SDK 根目录运行以下示例。整张柱形图用圆角，其中一根柱子单独设为直角。同一份数据可以保存为图表单件，也可以插入文稿。
+
+```js
+import { readFileSync } from 'node:fs';
+import { addChart, createChartAsset, createDeck, packAsset, packSLD, setElementStyle } from './src/index.mjs';
+
+const chart = createChartAsset(JSON.parse(readFileSync('examples/chart-layout.json', 'utf8')));
+const design = chart.chartData.worksheet.design;
+Object.assign(design, {
+  kind: 'column', theme: 'frostedGlass', glassFinish: 'shapeOnly', bodyOpacity: 0.7,
+  showXTicks: false, showYTicks: true, barCornerRadius: 12,
+});
+setElementStyle(design, { barCornerRadius: 0 }, 'column.dataMark.0.0');
+const deck = createDeck('两港客流');
+const placed = addChart(deck, deck.slides[0].id, chart.chartData);
+const assetBytes = packAsset(chart);
+const deckBytes = packSLD(deck);
+```
+
+透明玻璃与磨砂玻璃都可以选择整块玻璃激光雕刻（`engraved`）、分件（`segmented`）或仅主体轮廓（`shapeOnly`）。选 `shapeOnly` 时去掉矩形底玻璃，整个图表主体共享一道光泽。例如饼图呈现为一块圆形玻璃，而不是每个扇区分别反光。设置写在 `worksheet.design.glassFinish`，不新增主题，也不写入单元素样式。手动选择后，切换图型仍保留该选择。新图表省略该字段时按图型决定；局部修改时省略表示不改，用 `design: { glassFinish: null }` 清除覆盖。用 `effectiveGlassFinish(design)` 读取实际选择，不会把默认值写回文稿。
+
+两种玻璃主题下，以下 16 种图型默认整块雕刻：`table`、`column`、`bar`、`combo`、`histogram`、`pareto`、`waterfall`、`pie`、`doughnut`、`treemap`、`sunburst`、`funnel`、`rose`、`map`、`area`、`stream`。其余图型默认分件。单独设置非空 `glassFinish` 也需要 v180 文稿。 `shapeOnly` 只在显式选择时生效，不会改写 `transparentBackground`、图表数据或单元素样式。
+
+- 主题选 `clearGlass`（透明玻璃）或 `frostedGlass`（磨砂玻璃）。`bodyOpacity` 取 0–1，只控制主体，不替代背景透明开关。
+- `showXTicks` 和 `showYTicks` 控制短刻度线，不改变文字标签。支持刻度的坐标轴默认显示短线，关轴后一起隐藏。
+- `barCornerRadius` 取 0–40，0 为直角，正数为圆角。图表级用 `null` 恢复默认。元素级省略半径表示继承，不能写 `null`；给 `setElementStyle` 传 `null` 或 `{}` 可删除整条覆盖。移除最后一条后不保留空字段。
+- `elementStyles` 最多 16,384 条。请使用原生场景返回的元素 ID；示例中的 ID 不适用于所有图。每条样式至少提供一个有效字段。`color` 和 `strokeColor` 只接受完整的 `{red, green, blue, opacity}`，四项均为 0–1。字号 6–100，线宽 0–15，缩放 0.25–3，线型为 `solid`、`dashed` 或 `dotted`，支持 `bold`、`italic` 和 `opacity`。
+
+这些设置使用 **0.3** 单件或 **v180** 文稿。文稿读取路径是 `slide.chartItems[i].data.worksheet.design`。修改已有对象可用 `toNativeChartEdit(chart, { slide, object, design: { barCornerRadius: null } })`。传入 `elementStyles` 会替换整张映射，请保留未改动的条目。HTML 预览以表格显示数据，玻璃效果和点击区域由原生端验证。详见[字段约定](docs/FORMAT.md#chart-appearance)。
+
+### 按类型配色、⌘ 多选和边框
+
+例如，先用 `group.allText` 统一全图字色，再用 `group.title` 单独调整标题。如果某个标题还设了自己的 `color`，就使用该标题的颜色。原生端按**单个元素 → 对应组 → 全部文字 → 主题**的顺序取色。数据图形不继承全局字色。这些键都写在 `worksheet.design.elementStyles` 中。
+
+- `group.legendText` 控制图例文字，`group.dataLabel` 控制数据标签，`group.dataMark` 控制数据图形。`group.xTitle`、`group.yTitle` 控制 X、Y 轴标题；`group.xTickLabel`、`group.yTickLabel` 控制刻度文字，不改变短刻度线。
+- 文字元素自身的 `color` 是字色。用 `frame.<原生文字元素ID>` 设置文字底色和边框。普通图形、线条直接使用元素 ID，不加 `frame.`。
+- `frame.chart` 的 `strokeColor`、`lineWidth`、`lineStyle` 控制图表外框。仅在 `shapeOnly` 下，`frame.chart` 的 `color` 表示按图表主体轮廓剪裁的背景，不加矩形底板。其余工艺用 `design.background` 和 `design.transparentBackground` 设置整图填充。
+
+Mac 上按住 ⌘ 可多选图表元素。选中状态不写入文件。用 SDK 批量修改时，在完整映射的副本中逐个更新选中 ID，再交给 `toNativeChartEdit`。带点的键名原样保留，详见[键名表和示例](docs/FORMAT.md#chart-color-groups-and-frames)。
+
 ### 内嵌图片
 
 用 `addImage(deck, page.id, bytes, { name: '海港.jpg', x: 480, y: 180, width: 960, height: 720 })` 插入现有 PNG 或 JPEG。Python 对应 `add_image(deck, page_id, data, name="海港.jpg")`。输入是字节而非本机路径；名称相同且字节相同可跨页复用。每张最多 2 MiB、每边不超过 8192 像素、总像素不超过 2400 万。整稿 JSON 编码后仍限 6 MiB。原图及其元数据原样嵌入，请只使用可分享文件。
 
 ## 文稿和素材的区别
 
-- **文稿**：多段文字、对齐、内边距、行距、图片、10 种形状、渐变和流动 Mesh、图层顺序、备注、Morph 匹配与基础转场。用 `setTextBoxLayout` 局部改排版，`setSlidePaintOrder` 从底到顶设置完整顺序。不可把七类素材直接塞进文稿 JSON。
-- **素材**：`text`、`shape`、`chart`、`code_animation`、`code_component`、`scene_3d`、`flowing_background`。每类均有 JS、TS 声明、Python 和 CLI 支持。复杂排版、多段样式、渐变描边等不能由单条操作表达时，转换会明确报错，请保留原素材包导入。
+- **便携交换稿（`.sld`）**：[0.3 文稿子集](schemas/document-v0.3.schema.json)支持多段文字、对齐、内边距、行距、内嵌 PNG/JPEG、10 种形状、可编辑图表及工作表、渐变和流动 Mesh、图层顺序、备注、Morph 匹配与基础转场。用 `setTextBoxLayout` 局部改排版，`setSlidePaintOrder` 从底到顶设置完整顺序。
+- **单件素材（`.sldasset`）**：[八类素材](schemas/asset-v0.3.guide.json)包括 `text`、`shape`、`chart`、`code_animation`、`code_component`、`scene_3d`、`flowing_background` 和 `react_reference`。一包一件，不可直接塞进文稿 JSON。新建统一写 `0.3`；读取合法的 `0.2` 素材再打包时保留原版本。清单与内容的版本必须一致。
+- **原生文稿（`.sld`）**：App 可保存超出便携子集的内容。在整稿中保存 React 引用绑定需要 **v178**，请用配套 App 打开。导出引用不会改变原生文稿的普通保存或另存为方式。
 - **边界**：看到组件封面并不代表已实播。当前交换格式不支持视频、音频、可编辑 SVG 导入、任意组合布局和组件纹理。素材重新实例化会创建新对象；来源、许可、标签、控件别名与槽位描述不保证随文稿往返。分发时保留授权原件。
+
+### 文本框虚线与 React 引用
+
+在 `addText` 或 `setTextBoxLayout` 中传入 `borderWidth: 2, borderDash: 'dashDot'`。可选短虚线 `shortDash`、长虚线 `longDash`、点线 `dotted` 和点划线 `dashDot`，线宽须大于 0 且不超过 32。含虚线的交换稿使用 **v177**；同时包含图表精细样式时使用 **v180**。单独导出这种文本框时，素材使用 `0.3`，须导入完整素材包。
+
+用 `createReactReferenceAsset` 复用 React Bits 组件时，素材包用名称、修订号和变体定位本机原库。它可以携带文字、参数、触发方式和用户替换的图片，**不携带组件程序**。接收方缺少匹配版本时，App 会提示缺库，不会下载代码。还原参数、图片或触发方式的改动需要 Mac 版意映工坊离线编译，命令行不支持这一步。若修改了组件源码，请保留完整原生文稿。参见[React 引用导入规则](docs/FORMAT.md#react-references)。
 
 ### 署名和导出检查
 
 `createCodeAnimationAsset` 可将明确的 HTML 顶部署名、带网址的 CSS 署名注释逐字移入 `description`。只从明确标注中提取 `author`、`license`。原位保留要求、冲突或容量不足会报告具体字段。完整素材校验、打包、解包不会擅自改写输入。
 
-`nativeOperationReport(asset, { slide: 'page-alias' })` 返回提案、未传递的字段路径及是否须用完整包导入。仅将 `operation` 交给画布；保存原包和实例绑定。用 `compareAssets(original, returned)` 核对真实回导差异。参见[提案和回读规则](docs/FORMAT.md#projection-and-readback-reports)和[七类字段、示例与保真规则](schemas/asset-v0.2.guide.json)。
+`nativeOperationReport(asset, { slide: 'page-alias' })` 返回提案、未传递的字段路径及是否须用完整包导入。仅在 `operation` 非空时将它交给画布；若 `requiresImport` 为真，请用完整素材包导入。用 `compareAssets(original, returned)` 核对真实回导差异。参见[提案和回读规则](docs/FORMAT.md#projection-and-readback-reports)和[八类字段、示例与保真规则](schemas/asset-v0.3.guide.json)。
 
 ## 命令行
 
@@ -282,10 +331,10 @@ node bin/slide-studio-sdk.mjs to-op title.sldasset page-alias --report
 
 ## 可选 MCP 适配器
 
-使用 Claude Code 等 stdio 客户端时，可单独安装 **MCP 适配包**。先用同一份 `SHA256SUMS` 核对 `slidestudio-mcp-0.2.0.tgz`。它需要 Node.js 22.12+，自带同版本核心和运行依赖，无需从注册表查找 SDK。
+使用 Claude Code 等 stdio 客户端时，可单独安装 **MCP 适配包**。先用同一份 `SHA256SUMS` 核对 `slidestudio-mcp-0.3.0.tgz`。它需要 Node.js 22.12+，自带同版本核心和运行依赖，无需从注册表查找 SDK。
 
 ```sh
-npm install --prefix . --offline --ignore-scripts --no-audit --no-fund ./slidestudio-mcp-0.2.0.tgz
+npm install --prefix . --offline --ignore-scripts --no-audit --no-fund ./slidestudio-mcp-0.3.0.tgz
 node node_modules/@slidestudio/mcp/bin/verify-stdio.mjs
 ```
 

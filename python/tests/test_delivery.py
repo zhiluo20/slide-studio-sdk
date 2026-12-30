@@ -8,8 +8,11 @@ import slidestudio_sdk as sdk
 
 ROOT = Path(__file__).resolve().parents[2]
 CASES = json.loads((ROOT / "tests" / "animation-credits.json").read_text(encoding="utf-8"))
-GUIDE = json.loads((ROOT / "schemas" / "asset-v0.2.guide.json").read_text(encoding="utf-8"))
 EMPTY_DIFF = {"missing": [], "changed": [], "added": []}
+
+
+def load_guide():
+    return json.loads((ROOT / "schemas" / "asset-v0.3.guide.json").read_text(encoding="utf-8"))
 
 
 class DeliveryTests(unittest.TestCase):
@@ -61,16 +64,28 @@ class DeliveryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "description:"):
             sdk.validate_asset({**asset, "description": "\udfff"})
 
-    def test_seven_guide_examples(self):
-        self.assertEqual(GUIDE["schemaVersion"], sdk.ASSET_SCHEMA_VERSION)
-        self.assertEqual(len(GUIDE["kinds"]), 7)
-        for kind, entry in GUIDE["kinds"].items():
+    def test_eight_guide_examples(self):
+        guide = load_guide()
+        self.assertEqual(guide["schemaVersion"], sdk.ASSET_SCHEMA_VERSION)
+        self.assertEqual(len(guide["kinds"]), 8)
+        self.assertEqual(guide["kinds"]["react_reference"]["native"], {
+            "operation": None, "defaultSize": None, "placement": "center", "omittedFields": [], "requiresImport": True,
+        })
+        for kind, entry in guide["kinds"].items():
             with self.subTest(kind=kind):
                 asset = entry["example"]
+                self.assertEqual(asset["schemaVersion"], sdk.ASSET_SCHEMA_VERSION)
                 self.assertEqual(asset, sdk.validate_asset(asset))
                 returned = sdk.unpack_asset(sdk.pack_asset(asset))[1]
                 self.assertEqual(sdk.compare_assets(asset, returned), EMPTY_DIFF)
                 report = sdk.native_operation_report(returned, "page")
+                if kind == "react_reference":
+                    self.assertEqual(report, {
+                        "operation": None, "omittedFields": [], "requiresImport": True, "blockedField": "reactReference",
+                    })
+                    with self.assertRaisesRegex(ValueError, "import-asset"):
+                        sdk.to_native_operation(returned, "page")
+                    continue
                 self.assertFalse(report["requiresImport"])
                 self.assertIsNone(report["blockedField"])
                 self.assertEqual(report["operation"], sdk.to_native_operation(asset, "page"))
@@ -109,8 +124,9 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(sdk.compare_assets(component, returned), {**EMPTY_DIFF, "missing": ["parameters[1].label"]})
 
     def test_reports_require_full_import_only_for_valid_packages(self):
-        text = deepcopy(GUIDE["kinds"]["text"]["example"])
-        shape = deepcopy(GUIDE["kinds"]["shape"]["example"])
+        guide = load_guide()
+        text = deepcopy(guide["kinds"]["text"]["example"])
+        shape = deepcopy(guide["kinds"]["shape"]["example"])
         shape["shapeItem"]["rotationDegrees"] = 30
         text["textItem"]["boxStyle"] = {
             "alignment": "left", "borderWidth": 0,

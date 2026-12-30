@@ -72,6 +72,7 @@ test('document: version must cover all features and be readable by the native re
 });
 
 test('asset: rejects unsupported versions and manifest/payload kind confusion', () => {
-  assert.throws(() => unpackAsset(withManifest(profiles[1], { schemaVersion: '0.3' })));
+  assert.throws(() => unpackAsset(withManifest(profiles[1], { schemaVersion: '0.2' })));
+  assert.throws(() => unpackAsset(withManifest(profiles[1], { schemaVersion: '0.4' })));
   assert.throws(() => unpackAsset(withManifest(profiles[1], { kind: 'text' })), /kind/);
 });

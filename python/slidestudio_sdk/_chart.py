@@ -3,9 +3,21 @@ from __future__ import annotations
 import math
 import re
 import unicodedata
+from copy import deepcopy
 
-from ._asset_contract import CHART_KINDS, CHART_LAYOUT_BOUNDS, CHART_THEMES
-from ._profile import AssetImportRequired, array, boolean, bounded_fields, choices, fields, native_name, number, rgba, string
+from ._asset_contract import (
+    CHART_APPEARANCE_BOUNDS, CHART_ELEMENT_BOUNDS, CHART_ELEMENT_COLORS, CHART_ELEMENT_FLAGS,
+    CHART_ELEMENT_ID_PATTERN, CHART_ELEMENT_LIMIT, CHART_KINDS, CHART_LAYOUT_BOUNDS, CHART_LINE_STYLES,
+    CHART_THEMES, CHART_TICK_FLAGS, CHART_GLASS_FINISHES, DETAILED_CHART_VERSION, ENGRAVED_CHART_KINDS, GLASS_CHART_THEMES,
+)
+from ._profile import (
+    AssetImportRequired, array, boolean, bounded_fields, choices, fields, frame, identifier, native_name,
+    number, rgba, string,
+)
+
+APPEARANCE_FIELDS = (*CHART_APPEARANCE_BOUNDS, *CHART_TICK_FLAGS, "glassFinish", "elementStyles")
+_ELEMENT_FIELDS = " ".join((*CHART_ELEMENT_COLORS, *CHART_ELEMENT_FLAGS, *CHART_ELEMENT_BOUNDS, "lineStyle"))
+_ELEMENT_ID = re.compile(CHART_ELEMENT_ID_PATTERN)
 
 _CELL_OPTIONS = {
     "alignment": ("leading", "center", "trailing"),
@@ -20,11 +32,23 @@ _DESIGN_OPTIONS = {
     "curve": ("none", "straight", "smooth"),
     "pieSplit": ("none", "pie", "bar"),
     "theme": (*CHART_THEMES, None),
+    "glassFinish": (*CHART_GLASS_FINISHES, None),
 }
 _DESIGN_FLAGS = """
     interactive showTitle showLegend showLabels grid showAxis points fillRadar depth wireframe contour
     explode showTotal volume transparentBackground fillHeader firstRowHeader firstColumnHeader banded borders pairedX
 """
+
+
+def effective_glass_finish(design: dict) -> str:
+    if not isinstance(design, dict) or "kind" not in design:
+        raise ValueError("Expected a chart design with a kind")
+    choices(design, {key: _DESIGN_OPTIONS[key] for key in ("kind", "theme", "glassFinish")})
+    if design.get("glassFinish") is not None:
+        return design["glassFinish"]
+    if design.get("theme") in GLASS_CHART_THEMES and design["kind"] in ENGRAVED_CHART_KINDS:
+        return "engraved"
+    return "segmented"
 
 
 def _indexed(mapping: dict, limit: int):
@@ -36,19 +60,43 @@ def _indexed(mapping: dict, limit: int):
         yield int(key), value
 
 
+def _element_styles(styles: dict) -> None:
+    if not isinstance(styles, dict) or len(styles) > CHART_ELEMENT_LIMIT:
+        raise ValueError(f"elementStyles: expected at most {CHART_ELEMENT_LIMIT} entries")
+    for key, style in styles.items():
+        if not isinstance(key, str) or not _ELEMENT_ID.fullmatch(key):
+            raise ValueError("Invalid chart element ID")
+        fields(style, "chart element style", "", _ELEMENT_FIELDS)
+        if not style:
+            raise ValueError("Expected a non-empty chart element style")
+        bounded_fields(style, CHART_ELEMENT_BOUNDS)
+        for name in CHART_ELEMENT_COLORS:
+            if name in style:
+                rgba(style[name], name)
+        for name in CHART_ELEMENT_FLAGS:
+            if name in style:
+                boolean(style[name], name)
+        choices(style, {"lineStyle": CHART_LINE_STYLES})
+
+
 def _design(design: dict) -> None:
     fields(design, "design", _DESIGN_FLAGS + """
         kind stack motion duration curve pieSplit hole lineWidth gap bins xTitle yTitle format decimals fontSize
         fontName colors plots secondary alignment borderWidth selectedSeries
     """, "previousChart chartTitleVisible playbackInterval legendPosition minimum maximum theme foreground "
-         "background borderColor " + " ".join(CHART_LAYOUT_BOUNDS))
+         "background borderColor " + " ".join((*CHART_LAYOUT_BOUNDS, *APPEARANCE_FIELDS)))
     choices(design, _DESIGN_OPTIONS)
     for key in _DESIGN_FLAGS.split():
         boolean(design[key], key)
     boolean(design.get("chartTitleVisible", False), "chartTitleVisible")
-    for field, (minimum, maximum) in CHART_LAYOUT_BOUNDS.items():
+    for field, (minimum, maximum) in {**CHART_LAYOUT_BOUNDS, **CHART_APPEARANCE_BOUNDS}.items():
         if design.get(field) is not None:
             number(design[field], field, minimum, maximum)
+    for name in CHART_TICK_FLAGS:
+        if design.get(name) is not None:
+            boolean(design[name], name)
+    if design.get("elementStyles") is not None:
+        _element_styles(design["elementStyles"])
     bounded_fields(design, {
         "duration": (0.1, 12), "playbackInterval": (0.25, 10), "hole": (0.1, 0.92),
         "lineWidth": (0.5, 15), "gap": (0, 0.85), "fontSize": (6, 100), "borderWidth": (0, 12),
@@ -72,6 +120,23 @@ def _design(design: dict) -> None:
     for _, plot in _indexed(design["plots"], 64):
         if plot not in ("column", "line", "area"):
             raise ValueError("Invalid worksheet plot")
+
+
+def set_element_style(design: dict, style: dict | None, element_id: str) -> dict:
+    _design(design)
+    if not isinstance(element_id, str) or not _ELEMENT_ID.fullmatch(element_id):
+        raise ValueError("Invalid chart element ID")
+    styles = dict(design.get("elementStyles") or {})
+    if style is None or (isinstance(style, dict) and not style):
+        styles.pop(element_id, None)
+    else:
+        styles[element_id] = deepcopy(style)
+        _element_styles(styles)
+    if styles:
+        design["elementStyles"] = styles
+    else:
+        design.pop("elementStyles", None)
+    return design
 
 
 def _worksheet(data: dict) -> None:
@@ -261,7 +326,7 @@ def set_cells(data: dict, changes: list[dict]) -> None:
     data["categories"], data["series"] = _chart_cache(sheet)
 
 
-def normalize(data: dict) -> dict:
+def normalize(data: dict, *, legacy: bool = False) -> dict:
     fields(data, "chartData", "title categories series", "unit palette worksheet")
     data = {"unit": "", **data}
     if "palette" in data:
@@ -274,6 +339,9 @@ def normalize(data: dict) -> dict:
                 raise ValueError("Chart palette colors must be opaque")
     if "worksheet" in data:
         _worksheet(data)
+        design = data["worksheet"]["design"]
+        if legacy and (design.get("theme") in GLASS_CHART_THEMES or any(key in design for key in APPEARANCE_FIELDS)):
+            raise ValueError("Detailed chart appearance requires schemaVersion 0.3")
         return data
     native_name(data["title"], "title", 128)
     native_name(data["unit"], "unit", 24, optional=True)
@@ -292,6 +360,24 @@ def normalize(data: dict) -> dict:
         if len({unicodedata.normalize("NFC", name) for name in names}) != len(names):
             raise ValueError("Duplicate category or series name")
     return data
+
+
+def chart_item(item: dict) -> int:
+    fields(item, "chartItem", "id matchID data x y width height", "rotationDegrees keepsOriginalPalette")
+    identifier(item["id"], "chartItem.id")
+    identifier(item["matchID"], "chartItem.matchID")
+    data = normalize(item["data"])
+    if "unit" not in item["data"]:
+        raise ValueError("chartItem.data: missing unit")
+    if "keepsOriginalPalette" in item:
+        boolean(item["keepsOriginalPalette"], "keepsOriginalPalette")
+    frame(item, minimum=(24, 18) if "worksheet" in data else (320, 220))
+    if "worksheet" in data:
+        design = data["worksheet"]["design"]
+        if design.get("theme") in GLASS_CHART_THEMES or any(design.get(key) is not None for key in APPEARANCE_FIELDS):
+            return DETAILED_CHART_VERSION
+        return 169
+    return 39 if "palette" in data or "keepsOriginalPalette" in item else 21
 
 
 def _table(cells: list) -> str:

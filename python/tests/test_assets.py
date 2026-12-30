@@ -1,13 +1,17 @@
+import base64
 import copy
 import json
 import unittest
 
 import slidestudio_sdk as sdk
+from slidestudio_sdk._asset_contract import CHART_KINDS, CHART_THEMES
 
 if __package__:
     from .test_exchange import archive, entries_for
+    from .test_images import JPEG, PNG, png_chunk
 else:
     from test_exchange import archive, entries_for
+    from test_images import JPEG, PNG, png_chunk
 
 
 ORIGIN = {"x": 0, "y": 0, "z": 0}
@@ -30,6 +34,9 @@ TIMELINE = {
 }
 CHART = {"title": "Units", "categories": ["A", "B"], "series": [{"name": "Sales", "values": [4, 8]}]}
 STYLE = {"typeface": "system", "bold": False, "italic": False, "underline": False}
+REFERENCE = {"name": "Gallery_1-local", "revision": "a1" * 20, "variant": "JS-CSS"}
+CROP = {"focusX": 0, "focusY": 1, "zoom": 3, "selection": [[0.25, 0.5], [0.75, 0.5]]}
+REPLACEMENT = {"name": "山.png", "bytes": base64.b64encode(PNG).decode(), "crop": CROP}
 
 
 def worksheet_chart():
@@ -94,12 +101,17 @@ class AssetTests(unittest.TestCase):
 
     def assert_invalid(self, asset):
         with self.assertRaises(ValueError):
+            sdk.validate_asset(asset)
+        with self.assertRaises(ValueError):
             sdk.pack_asset(asset)
         with self.assertRaises(ValueError):
             sdk.to_native_operation(asset, "first")
-        raw = json.dumps(asset).encode()
         with self.assertRaises(ValueError):
-            sdk.unpack_asset(archive(entries_for("asset", raw, kind=asset["kind"])))
+            sdk.native_operation_report(asset, "first")
+        raw = json.dumps(asset).encode()
+        entries = entries_for("asset", raw, kind=asset["kind"], updates={"schemaVersion": asset.get("schemaVersion")})
+        with self.assertRaises(ValueError):
+            sdk.unpack_asset(archive(entries))
 
     def assert_requires_import(self, asset):
         restored = sdk.unpack_asset(sdk.pack_asset(asset))[1]
@@ -107,12 +119,19 @@ class AssetTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, r"\.sldasset"):
             sdk.to_native_operation(restored, "first")
 
-    def test_all_seven_builders_preserve_metadata_and_compile(self):
+    def test_seven_direct_operation_builders_write_03_and_preserve_legacy_02(self):
+        self.assertEqual(sdk.ASSET_SCHEMA_VERSION, "0.3")
         self.assertEqual(len({value["id"] for value in self.examples.values()}), 7)
         for operation, asset in self.examples.items():
             with self.subTest(operation=operation):
                 manifest, restored = sdk.unpack_asset(sdk.pack_asset(asset))
                 self.assertEqual(restored, asset)
+                self.assertEqual(asset["schemaVersion"], "0.3")
+                self.assertEqual(manifest["schemaVersion"], "0.3")
+                legacy = {**asset, "schemaVersion": "0.2"}
+                old_manifest, old_asset = sdk.unpack_asset(sdk.pack_asset(legacy))
+                self.assertEqual(old_manifest["schemaVersion"], "0.2")
+                self.assertEqual(old_asset, legacy)
                 self.assertEqual(manifest["kind"], asset["kind"])
                 self.assertEqual(restored["author"], "Studio")
                 self.assertEqual(restored["tags"], ["test", "示例"])
@@ -131,6 +150,187 @@ class AssetTests(unittest.TestCase):
                 self.assert_invalid({**asset, "recommendedSize": {"width": 200, "height": False}})
                 with self.assertRaises(ValueError):
                     sdk.to_native_operation(restored, " ")
+
+    def test_dashed_text_round_trip_preserves_credits_and_requires_full_import(self):
+        source = self.examples["addText"]
+        box = {
+            "alignment": "center", "border": sdk.color("#081527", 0.5), "background": sdk.color("#FFFEEE"),
+            "typingStyle": STYLE, "lineHeight": {"unit": "multiple", "value": 1.25},
+            "contentLayout": {"verticalAlignment": "bottom", "top": 1, "right": 2, "bottom": 3, "left": 4},
+        }
+        for pattern, width in (("shortDash", 0.125), ("longDash", 32), ("dotted", 1), ("dashDot", 3.5)):
+            with self.subTest(pattern=pattern):
+                item = {
+                    **source["textItem"], "rotationDegrees": -10, "themeInk": "link",
+                    "textRuns": [
+                        {"text": "样", "style": {**STYLE, "fontWeight": 650, "installedFontPostScriptName": "Georgia"}},
+                        {"text": "本", "style": {**STYLE, "foreground": sdk.color("#2255AA", 0.7)}},
+                    ],
+                    "boxStyle": {**box, "borderWidth": width, "borderDash": pattern},
+                }
+                original = copy.deepcopy(item)
+                asset = sdk.create_text_asset(
+                    source["title"], item, author=source["author"], license=source["license"],
+                    description=source["description"], tags=source["tags"], recommended_size=source["recommendedSize"],
+                )
+                self.assertEqual(asset, {**source, "id": asset["id"], "schemaVersion": "0.3", "textItem": original})
+                self.assertEqual(item, original)
+                manifest, restored = sdk.unpack_asset(sdk.pack_asset(asset))
+                self.assertEqual(manifest["schemaVersion"], "0.3")
+                self.assertEqual(manifest["kind"], "text")
+                self.assertEqual(restored, asset)
+                self.assertEqual(sdk.compare_assets(asset, restored), {"missing": [], "changed": [], "added": []})
+                with self.assertRaisesRegex(ValueError, r"textItem\.boxStyle\.borderDash.*import-asset"):
+                    sdk.to_native_operation(restored, "first")
+                report = sdk.native_operation_report(restored, "first")
+                self.assertIsNone(report["operation"])
+                self.assertTrue(report["requiresImport"])
+                self.assertEqual(report["blockedField"], "textItem.boxStyle.borderDash")
+                self.assertIn("author", report["omittedFields"])
+                self.assertIn("license", report["omittedFields"])
+                self.assertEqual(restored, asset)
+
+    def test_new_text_stays_on_03_after_removing_the_dash(self):
+        item = copy.deepcopy(self.examples["addText"]["textItem"])
+        item["boxStyle"] = {"alignment": "left", "borderWidth": 2, "borderDash": "dotted"}
+        dashed = sdk.create_text_asset("Text", item)
+        self.assert_invalid({**dashed, "schemaVersion": "0.2"})
+        del item["boxStyle"]["borderDash"]
+        self.assertEqual(dashed["textItem"]["boxStyle"]["borderDash"], "dotted")
+        self.assertEqual(sdk.validate_asset({**dashed, "textItem": item})["schemaVersion"], "0.3")
+        solid = sdk.create_text_asset("Text", item)
+        self.assertEqual(solid["schemaVersion"], "0.3")
+        self.assertEqual(sdk.unpack_asset(sdk.pack_asset(solid))[1], solid)
+        self.assertEqual(sdk.compare_assets(dashed, solid), {
+            "missing": ["textItem.boxStyle.borderDash"], "changed": ["id"], "added": [],
+        })
+
+    def test_invalid_dash_is_never_dropped_or_reclassified_as_solid(self):
+        source = self.examples["addText"]
+        box = {"alignment": "right", "borderWidth": 2, "borderDash": "shortDash"}
+        invalid = [{**box, "borderDash": pattern} for pattern in (None, "", "solid", "dashed", "ShortDash", 1, True, [], {})]
+        invalid += [{**box, "borderWidth": width} for width in (0, -1, 32.01, True, "2", None, float("nan"), float("inf"))]
+        invalid.append({"alignment": "right", "borderDash": "shortDash"})
+        for style in invalid:
+            with self.subTest(style=style):
+                item = {**source["textItem"], "boxStyle": style}
+                with self.assertRaises(ValueError):
+                    sdk.create_text_asset("Text", item)
+                for version in ("0.2", "0.3"):
+                    self.assert_invalid({**source, "schemaVersion": version, "textItem": item})
+
+    def test_react_reference_round_trip_is_data_only_and_requires_import(self):
+        for variant in ("JS-CSS", "JS-TW", "TS-CSS", "TS-TW"):
+            with self.subTest(variant=variant):
+                reference = {
+                    **REFERENCE, "variant": variant, "text": "一行\n第二行\t…",
+                    "textParameters": {"p:text": "文字", "customize:title": ""}, "creativeTrigger": "hover",
+                    "creativeImages": {
+                        "gallery": [
+                            {"id": "original-1", "originalIndex": 0, "aspect": 0.1, "isIcon": False},
+                            {"id": "new", "replacement": {**REPLACEMENT, "origin": "https://example.org/poster.png"}},
+                        ],
+                        "icon": [{
+                            "id": "other", "originalIndex": 159, "aspect": 10, "isIcon": True,
+                            "replacement": {"name": "test.jpg", "bytes": base64.b64encode(JPEG).decode(),
+                                            "origin": "http://example.org/test.jpg", "crop": {"focusX": 1, "focusY": 0, "zoom": 1}},
+                        }],
+                    },
+                }
+                expected = copy.deepcopy(reference)
+                asset = sdk.create_react_reference_asset(
+                    "Gallery", reference, transparent_background=False, author="Studio", license="CC0",
+                    description="署名\n原文", tags=["demo"], recommended_size={"width": 720, "height": 405},
+                )
+                reference["creativeImages"]["gallery"].clear()
+                self.assertEqual(asset["reactReference"], expected)
+                self.assertIs(asset["transparentBackground"], False)
+                manifest, restored = sdk.unpack_asset(sdk.pack_asset(asset))
+                self.assertEqual((manifest["kind"], manifest["schemaVersion"]), ("react_reference", "0.3"))
+                self.assertEqual(restored, asset)
+                self.assertEqual((restored["author"], restored["license"], restored["description"]), ("Studio", "CC0", "署名\n原文"))
+                with self.assertRaisesRegex(ValueError, "reactReference.*import-asset"):
+                    sdk.to_native_operation(restored, "first")
+                self.assertEqual(sdk.native_operation_report(restored, "first"), {
+                    "operation": None, "requiresImport": True, "blockedField": "reactReference", "omittedFields": [],
+                })
+        minimal = sdk.create_react_reference_asset("Gallery", REFERENCE)
+        self.assertNotIn("transparentBackground", minimal)
+        self.assertEqual(sdk.unpack_asset(sdk.pack_asset(minimal))[1], minimal)
+        for change in ({"schemaVersion": "0.2"}, {"source": "code"}, {"program": "code"}, {"transparentBackground": 1}):
+            self.assert_invalid({**minimal, **change})
+
+    def test_react_reference_plain_text_and_dictionary_limits_are_utf8(self):
+        maximum = "字" * 2730 + "ab"
+        key = "键" * 106 + "ab"
+        parameters = {str(index): maximum if index < 16 else "" for index in range(159)}
+        parameters[key] = ""
+        reference = {**REFERENCE, "name": "G" * 120, "text": maximum, "creativeTrigger": "click", "textParameters": parameters}
+        asset = sdk.create_react_reference_asset("Text", reference, transparent_background=True)
+        self.assertEqual(sdk.unpack_asset(sdk.pack_asset(asset))[1]["reactReference"], reference)
+        invalid = [
+            {"name": "1bad"}, {"name": "A" * 121}, {"name": "../component"}, {"revision": "A" * 40},
+            {"revision": "f" * 39}, {"revision": "g" * 40}, {"variant": "TS"}, {"creativeTrigger": "auto"},
+            {"text": maximum + "x"}, {"text": "A\u200dB"}, {"text": "A\x7fB"}, {"text": None},
+            {"textParameters": []}, {"textParameters": {key + "a": ""}}, {"textParameters": {"a": maximum + "x"}},
+            {"textParameters": {**parameters, key: "x"}}, {"textParameters": {**parameters, "extra": ""}},
+            {"textParameters": {"a": False}}, {"textParameters": {"a": "\v"}},
+            {"program": "code"}, {"url": "https://example.org/component"}, {"source": {"files": []}},
+        ]
+        for change in invalid:
+            with self.subTest(field=next(iter(change))):
+                self.assert_invalid({**asset, "reactReference": {**reference, **change}})
+        for unsafe in ("", ".", "..", "../other", "folder/file", "folder\\file", "__proto__", "prototype",
+                       "constructor", "a.__proto__.b", "p:constructor", "x[prototype]", "x\n"):
+            for field, value in (("textParameters", ""), ("creativeImages", [])):
+                with self.subTest(field=field, key=unsafe), self.assertRaises(ValueError):
+                    sdk.create_react_reference_asset("Invalid", {**REFERENCE, field: {unsafe: value}})
+
+    def test_react_image_items_are_bounded_and_unique_across_groups(self):
+        group = "图" * 32
+        identity = "项" * 33 + "x"
+        items = [{"id": str(index), "originalIndex": index} for index in range(159)]
+        groups = {str(index): [] for index in range(14)}
+        groups.update({group: items, "extra": [{"id": identity, "originalIndex": 159}]})
+        asset = sdk.create_react_reference_asset("Images", {**REFERENCE, "creativeImages": groups})
+        self.assertEqual(sdk.unpack_asset(sdk.pack_asset(asset))[1], asset)
+        invalid = [
+            [], {group + "x": []}, {**groups, "overflow": []}, {"group": {}},
+            {**groups, "extra": groups["extra"] + [{"id": "more", "originalIndex": 0}]},
+            {"first": items, "second": [items[0]]},
+            {"first": [{"id": "é", "originalIndex": 0}], "second": [{"id": "e\u0301", "originalIndex": 1}]},
+        ]
+        for change in ({"id": ""}, {"id": identity + "x"}, {"id": "../x"}, {"id": "__proto__"},
+                       {"originalIndex": -1}, {"originalIndex": 160}, {"originalIndex": 1.5}, {"originalIndex": True},
+                       {"aspect": 0.09}, {"aspect": 10.1}, {"isIcon": 1}, {"source": "external"}, {"replacement": None}):
+            invalid.append({"first": [{**items[0], **change}]})
+        invalid.append({"first": [{"id": "unbound"}]})
+        for index, value in enumerate(invalid):
+            with self.subTest(case=index), self.assertRaises(ValueError):
+                sdk.create_react_reference_asset("Invalid", {**REFERENCE, "creativeImages": value})
+
+    def test_react_image_replacements_require_embedded_images_and_valid_crops(self):
+        invalid = [
+            {"name": ""}, {"name": "图" * 241}, {"bytes": "https://example.org/asset.png"},
+            {"bytes": "YWJj"}, {"bytes": REPLACEMENT["bytes"] + "\n"}, {"bytes": None}, {"source": "code"},
+            {"origin": "file:///private/value"}, {"origin": "javascript:alert(1)"}, {"origin": "http:///missing"},
+            {"origin": "https://example.org:99999"}, {"crop": None}, {"crop": {"focusX": 0}},
+        ]
+        for crop in ({"focusX": -0.01}, {"focusY": 1.1}, {"zoom": 0.9}, {"zoom": 4}, {"extra": 1}):
+            invalid.append({"crop": {**CROP, **crop}})
+        for selection in (None, [], [0, 0, 1, 1], [[0, 0], [0, 1]], [[0, 0], [1, -1]],
+                          [[0.5, 0], [0.51, 1]], [[0, 0.1], [1, 1]], [[False, 0], [1, 1]]):
+            invalid.append({"crop": {**CROP, "selection": selection}})
+        for index, change in enumerate(invalid):
+            replacement = {**REPLACEMENT, **change}
+            reference = {**REFERENCE, "creativeImages": {"album": [{"id": "new", "replacement": replacement}]}}
+            with self.subTest(case=index), self.assertRaises(ValueError):
+                sdk.create_react_reference_asset("Invalid", reference)
+        large_png = PNG[:33] + png_chunk(b"tEXt", b"note\0" + b"a" * 800000) + PNG[33:]
+        large = {**REPLACEMENT, "bytes": base64.b64encode(large_png).decode()}
+        items = [{"id": str(index), "replacement": large} for index in range(2)]
+        with self.assertRaisesRegex(ValueError, "2097152"):
+            sdk.create_react_reference_asset("Large", {**REFERENCE, "creativeImages": {"album": items}})
 
     def test_native_frames_and_styles(self):
         text = self.examples["addText"]
@@ -343,6 +543,207 @@ class AssetTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "frame"):
                 sdk.to_native_operation(asset, "first", width="960")
             self.assertEqual(asset, original)
+
+    def test_glass_defaults_and_explicit_finish_preservation(self):
+        engraved = {
+            "table", "column", "bar", "combo", "histogram", "pareto", "waterfall", "pie",
+            "doughnut", "treemap", "sunburst", "funnel", "rose", "map", "area", "stream",
+        }
+        self.assertEqual(len(CHART_THEMES), 13)
+        for theme in CHART_THEMES:
+            for kind in CHART_KINDS:
+                design = {"kind": kind, "theme": theme}
+                panel = theme in ("clearGlass", "frostedGlass") and kind in engraved
+                expected = "engraved" if panel else "segmented"
+                self.assertEqual(sdk.effective_glass_finish(design), expected)
+                self.assertNotIn("glassFinish", design)
+                self.assertEqual(sdk.effective_glass_finish(dict(design, glassFinish=None)), expected)
+                for choice in ("engraved", "segmented", "shapeOnly"):
+                    self.assertEqual(sdk.effective_glass_finish(dict(design, glassFinish=choice)), choice)
+        chart = worksheet_chart()
+        design = chart["worksheet"]["design"]
+        design.update(theme="clearGlass", glassFinish="engraved", bodyOpacity=0, showXTicks=False)
+        for kind in ("column", "line", "bar"):
+            design["kind"] = kind
+            asset = sdk.create_chart_asset("Panel", chart)
+            sdk.set_chart_cells(asset, [{"row": 1, "column": 1, "value": "1"}])
+            restored = sdk.unpack_asset(sdk.pack_asset(asset))[1]
+            self.assertEqual(restored["chartData"]["worksheet"]["design"], design)
+            self.assertEqual(sdk.to_native_operation(restored, "page")["data"]["design"]["glassFinish"], "engraved")
+            for value in (None, "segmented", "shapeOnly"):
+                changes = {"glassFinish": value, "bodyOpacity": 0, "showXTicks": False}
+                edit = sdk.to_native_chart_edit(restored, "page", "chart", design=changes)
+                self.assertEqual(edit["changes"]["design"], changes)
+                self.assertEqual(restored, asset)
+
+    def test_shape_only_is_an_explicit_chart_finish_not_a_theme_or_element_style(self):
+        chart = worksheet_chart()
+        design = chart["worksheet"]["design"]
+        design["glassFinish"] = "shapeOnly"
+        deck = sdk.create_deck()
+        sdk.add_chart(deck, deck["slides"][0]["id"], chart)
+        self.assertEqual(sdk.resolve_format_version(deck), 180)
+        with self.assertRaises(ValueError):
+            sdk.unpack_sld(archive(entries_for("document", json.dumps(deck).encode(), version=169)))
+        for theme in ("clearGlass", "frostedGlass"):
+            for kind in ("column", "bar", "line"):
+                design.update(kind=kind, theme=theme, bodyOpacity=0, showXTicks=False, transparentBackground=False)
+                asset = sdk.create_chart_asset("Shape", chart)
+                sdk.set_chart_cells(asset, [{"row": 1, "column": 1, "value": "12"}])
+                restored = sdk.unpack_asset(sdk.pack_asset(asset))[1]
+                self.assertEqual(restored, asset)
+                self.assertEqual(sdk.effective_glass_finish(restored["chartData"]["worksheet"]["design"]), "shapeOnly")
+                native = sdk.to_native_operation(restored, "page")["data"]
+                self.assertEqual(native["design"]["glassFinish"], "shapeOnly")
+                self.assertEqual(native["design"]["bodyOpacity"], 0)
+                self.assertIs(native["design"]["showXTicks"], False)
+                self.assertIs(native["transparentBackground"], False)
+                self.assertEqual(sdk.effective_glass_finish(dict(design, glassFinish=None)),
+                                 "segmented" if kind == "line" else "engraved")
+                with self.assertRaises(ValueError):
+                    sdk.pack_asset({**restored, "schemaVersion": "0.2"})
+
+    def test_detailed_chart_assets_documents_and_edits(self):
+        chart = worksheet_chart()
+        design = chart["worksheet"]["design"]
+        legacy = sdk.create_chart_asset("Old", chart)
+        legacy["schemaVersion"] = "0.2"
+        self.assertEqual(sdk.unpack_asset(sdk.pack_asset(legacy))[1], legacy)
+        compiled = sdk.to_native_operation(legacy, "page")["data"]["design"]
+        for key in ("glassFinish", "bodyOpacity", "barCornerRadius", "showXTicks", "showYTicks", "elementStyles"):
+            self.assertNotIn(key, compiled)
+        style = {
+            "color": sdk.color("#224466", 0), "strokeColor": sdk.color("#EEDDAA"), "barCornerRadius": 0,
+            "fontSize": 100, "lineWidth": 0, "scale": 3, "opacity": 0, "bold": False, "italic": True, "lineStyle": "dotted",
+        }
+        for theme in ("clearGlass", "frostedGlass"):
+            patch = dict(theme=theme, glassFinish="segmented", bodyOpacity=0, showXTicks=False, showYTicks=True, barCornerRadius=40,
+                         elementStyles={"column.dataMark.0.0": style})
+            design.update(patch)
+            asset = sdk.create_chart_asset("Glass", chart)
+            self.assertEqual(sdk.unpack_asset(sdk.pack_asset(asset))[1], asset)
+            with self.assertRaises(ValueError):
+                sdk.pack_asset({**asset, "schemaVersion": "0.2"})
+            native = sdk.to_native_operation(asset, "page")["data"]["design"]
+            self.assertEqual({key: native[key] for key in patch}, patch)
+            reset = dict(glassFinish=None, bodyOpacity=None, barCornerRadius=None, showXTicks=None, showYTicks=False, elementStyles=None)
+            before = copy.deepcopy(asset)
+            edit = sdk.to_native_chart_edit(asset, "page", "chart", offsets={"titleOffsetX": 0}, design=reset)
+            self.assertEqual(edit["changes"], {"design": {**reset, "titleOffsetX": 0}})
+            self.assertEqual(asset, before)
+            sdk.set_chart_cells(asset, [{"row": 1, "column": 1, "value": "0"}])
+            self.assertEqual(asset["chartData"]["worksheet"]["design"], design)
+            deck = sdk.create_deck()
+            item = sdk.add_chart(deck, deck["slides"][0]["id"], chart, x=0, y=0, width=24, height=18)
+            self.assertEqual(item["data"], chart)
+            self.assertIsNot(item["data"]["worksheet"], chart["worksheet"])
+            manifest, reopened = sdk.unpack_sld(sdk.pack_sld(deck))
+            self.assertEqual(manifest["formatVersion"], 180)
+            self.assertEqual(reopened, deck)
+
+    def test_chart_item_versions_layers_and_atomic_failures(self):
+        deck = sdk.create_deck()
+        slide = deck["slides"][0]
+        page = slide["id"]
+        plain = sdk.add_chart(deck, page, CHART)
+        self.assertEqual(sdk.resolve_format_version(deck), 21)
+        self.assertEqual(plain["data"]["unit"], "")
+        plain["keepsOriginalPalette"] = False
+        self.assertEqual(sdk.resolve_format_version(deck), 39)
+        label = sdk.add_text(deck, page, "Label")
+        chart = sdk.add_chart(deck, page, worksheet_chart())
+        shape = sdk.add_shape(deck, page)
+        self.assertEqual(sdk.get_slide_paint_order(slide), [plain["id"], label["id"], chart["id"], shape["id"]])
+        sdk.set_slide_paint_order(deck, page, None)
+        self.assertEqual(sdk.get_slide_paint_order(slide), [shape["id"], plain["id"], chart["id"], label["id"]])
+        self.assertEqual(sdk.resolve_format_version(deck), 169)
+        with self.assertRaises(ValueError):
+            sdk.unpack_sld(archive(entries_for("document", json.dumps(deck).encode(), version=180)))
+        design = chart["data"]["worksheet"]["design"]
+        for key, value in dict(glassFinish="engraved", bodyOpacity=0, barCornerRadius=0, showXTicks=False, showYTicks=True,
+                               elementStyles={"column.title.0": {"bold": False}}).items():
+            design[key] = None
+            self.assertEqual(sdk.resolve_format_version(deck), 169)
+            self.assertEqual(sdk.unpack_sld(sdk.pack_sld(deck))[1], deck)
+            design[key] = value
+            self.assertEqual(sdk.resolve_format_version(deck), 180)
+            del design[key]
+        design["barCornerRadius"] = 0
+        for version in (169, 173, 174, 175, 176, 177, 178, 179, 181):
+            with self.assertRaises(ValueError):
+                sdk.unpack_sld(archive(entries_for("document", json.dumps(deck).encode(), version=version)))
+        before = copy.deepcopy(deck)
+        for options in ({"width": 319}, {"height": 219}, {"rotation_degrees": 180},
+                        {"match_id": plain["matchID"]}, {"keeps_original_palette": 0}):
+            with self.assertRaises(ValueError):
+                sdk.add_chart(deck, page, CHART, **options)
+        with self.assertRaises(ValueError):
+            sdk.set_slide_paint_order(deck, page, [label["id"], shape["id"], plain["id"]])
+        self.assertEqual(deck, before)
+
+    def test_invalid_chart_appearance_is_rejected_before_writes(self):
+        bad = [
+            {"glassFinish": "Engraved"}, {"glassFinish": "laser"}, {"glassFinish": False}, {"glassFinish": 0},
+            {"glassFinish": "shapeonly"}, {"glassFinish": "shape_only"}, {"theme": "shapeOnly"},
+            {"barCornerRadius": -1}, {"barCornerRadius": 40.001}, {"barCornerRadius": False}, {"bodyOpacity": 2},
+            {"showXTicks": 0}, {"showYTicks": "true"}, {"theme": "glass"}, {"elementStyles": []},
+        ]
+        for key in ("", "id/0", "a" * 113, "标题", "__proto__", "key\n", 0):
+            bad.append({"elementStyles": {key: {"bold": False}}})
+        for style in (
+            {}, None, {"glassFinish": "engraved", "bold": False}, {"glassFinish": None}, {"glassFinish": "shapeOnly"},
+            {"lineWidth": 0, "unknown": 1}, {"opacity": True}, {"opacity": 1.01}, {"fontSize": 5},
+            {"scale": 0.24}, {"scale": float("inf")}, {"lineWidth": -1}, {"lineStyle": "dash"},
+            {"barCornerRadius": None, "bold": False}, {"barCornerRadius": 41}, {"barCornerRadius": float("nan")},
+            {"italic": 1}, {"color": "#112233"}, {"strokeColor": {"red": 0, "green": 0, "blue": 0}},
+            {"color": {**sdk.color("#112233"), "alpha": 1}}, {"color": {**sdk.color("#112233"), "opacity": -1}},
+        ):
+            bad.append({"elementStyles": {"column.dataMark.0.0": style}})
+        deck = sdk.create_deck()
+        asset = sdk.create_chart_asset("Original", worksheet_chart())
+        for patch in bad:
+            chart = worksheet_chart()
+            chart["worksheet"]["design"].update(patch)
+            with self.assertRaises(ValueError):
+                sdk.create_chart_asset("Invalid", chart)
+            with self.assertRaises(ValueError):
+                sdk.add_chart(deck, deck["slides"][0]["id"], chart)
+            with self.assertRaises(ValueError):
+                sdk.to_native_chart_edit(asset, "page", "chart", design=patch)
+        self.assertNotIn("chartItems", deck["slides"][0])
+        self.assertEqual(asset["chartData"], worksheet_chart())
+
+    def test_set_element_style_preserves_square_corners_and_removes_empty_overrides(self):
+        design = worksheet_chart()["worksheet"]["design"]
+        design["barCornerRadius"] = 12
+        first, second = "column.dataMark.0.0", "column.dataMark.0.1"
+        square = {"barCornerRadius": 0}
+        self.assertIs(sdk.set_element_style(design, square, first), design)
+        square["barCornerRadius"] = 40
+        sdk.set_element_style(design, {"barCornerRadius": 7.5}, second)
+        self.assertEqual(design["elementStyles"][first]["barCornerRadius"], 0)
+        previous = copy.deepcopy(design)
+        with self.assertRaises(ValueError):
+            sdk.set_element_style(design, {"barCornerRadius": None}, first)
+        with self.assertRaises(ValueError):
+            sdk.set_element_style(design, {}, "bad/id")
+        self.assertEqual(design, previous)
+        sdk.set_element_style(design, None, first)
+        self.assertEqual(design["elementStyles"], {second: {"barCornerRadius": 7.5}})
+        sdk.set_element_style(design, {}, second)
+        self.assertNotIn("elementStyles", design)
+        self.assertEqual(design["barCornerRadius"], 12)
+
+    def test_chart_element_style_dictionary_limit(self):
+        chart = worksheet_chart()
+        styles = {f"column.cell.{index}": {"italic": False} for index in range(16383)}
+        styles["a" * 112] = {"barCornerRadius": 40, "lineStyle": "solid", "fontSize": 6, "scale": 0.25}
+        chart["worksheet"]["design"]["elementStyles"] = styles
+        asset = sdk.create_chart_asset("Limit", chart)
+        self.assertEqual(sdk.unpack_asset(sdk.pack_asset(asset))[1], asset)
+        styles["extra"] = {"opacity": 0}
+        with self.assertRaisesRegex(ValueError, "16384"):
+            sdk.create_chart_asset("Too many", chart)
 
     def test_chart_offsets_preserve_omission_zero_and_reset(self):
         chart = worksheet_chart()

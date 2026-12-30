@@ -5,7 +5,10 @@ import { dirname, resolve } from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
+import adapter from '../package.json' with { type: 'json' };
 import {
+  AssetSchema,
+  createReactReferenceAsset,
   validateDocument,
   packSLD,
   unpackSLD,
@@ -17,7 +20,6 @@ import {
 } from '@slidestudio/sdk';
 import {
   assetFields,
-  assetKinds,
   buildAsset,
   buildDeck,
   nativeOperation,
@@ -39,11 +41,13 @@ import {
   writeOutput,
 } from '@slidestudio/sdk/cli/local-files';
 
+const assetKinds = AssetSchema.options.map(variant => variant.shape.kind.value);
 const instructions = [
   'Use local paths inside the configured workspace. No hidden paths, symlinks, overwrites or network requests.',
   'File limits: .sld 8 MiB, .sldasset 4 MiB, document JSON 6 MiB, asset JSON 2 MiB.',
   'Use outputPath to unpack objects larger than the 2 MiB inline response limit.',
   'Asset kinds: ' + assetKinds.join(', ') + '. Native operations are proposals only.',
+  'For react_reference, use .sldasset import. No component source is fetched or executed.',
 ].join('\n');
 const usage = [
   'slide-studio-mcp [--root <existing-directory>]',
@@ -73,7 +77,7 @@ try {
 
 const server = new McpServer({
   name: 'slide-studio-sdk',
-  version: '0.2.0',
+  version: adapter.version,
 }, { instructions, maxToolInputElements: 300000 });
 
 const filePath = z.string().min(1).max(4096).describe('Local path inside the server workspace');
@@ -130,6 +134,14 @@ async function getAsset({ asset, path }) {
   if (path !== undefined) return readAsset(path, root);
   jsonText(asset, ASSET_LIMIT, 'Asset input');
   return validateAsset(asset);
+}
+
+function buildAssetSpec(spec) {
+  if (spec.kind !== 'react_reference' || spec.id !== undefined || spec.schemaVersion !== undefined) {
+    return buildAsset(spec);
+  }
+  jsonText(spec, ASSET_LIMIT, 'Asset specification');
+  return createReactReferenceAsset(spec);
 }
 
 registerTool(
@@ -198,7 +210,7 @@ registerTool(
     inputSchema: {
       outputPath: filePath.describe('New workspace .sld file'),
       ...documentInput,
-      slides: slideSpecs.optional().describe('Slide specs with optional inline PNG/JPEG images behind shapes and text. Only slides after the first may have a transition.'),
+      slides: slideSpecs.optional().describe('Slide specs in paint order: inline PNG/JPEG images, shapes, charts ({data, x, y, width, height}), then text. Only slides after the first may have a transition.'),
     },
   },
   async ({ outputPath, slides, document, path }) => {
@@ -215,19 +227,23 @@ registerTool(
     title: 'Create & Pack a Structured .sldasset Package',
     description:
       'Write a new .sldasset from a complete asset, a workspace path, or kind + title and matching fields. ' +
-      'Use source, markup, nodes, gradient/meshPreset, textItem, shapeItem or chartData. ' +
+      'Use source, markup, nodes, gradient/meshPreset, textItem, shapeItem, chartData or reactReference. ' +
+      'Worksheet design supports clearGlass, frostedGlass, bodyOpacity, barCornerRadius, showXTicks, showYTicks and elementStyles keyed by native IDs. ' +
+      'Use worksheet.design.glassFinish for engraved, segmented or shapeOnly glass (one silhouette, no rectangular backing). Null clears the override. Never set it inside elementStyles. ' +
+      'For react_reference supply name, revision and variant inside reactReference and omit slideIdForOp. ' +
       'Optional slideIdForOp previews a native operation before writing. Does not apply it or execute code.',
     inputSchema: {
       outputPath: filePath.describe('New workspace .sldasset file'),
       ...assetInput,
       ...assetFields,
+      kind: z.enum(assetKinds).optional(),
       slideIdForOp: operationFields.slide.optional(),
     },
   },
   async ({ outputPath, asset, path, slideIdForOp, ...spec }) => {
     const hasSpec = Object.keys(spec).length > 0;
     if (hasSpec && (asset || path)) throw new Error('Supply an asset, a path or high-level fields, not a combination');
-    const value = hasSpec ? buildAsset(spec) : await getAsset({ asset, path });
+    const value = hasSpec ? buildAssetSpec(spec) : await getAsset({ asset, path });
     const summary = assetSummary(value);
     if (slideIdForOp) {
       const report = nativeOperation(value, { slide: slideIdForOp }, true);
@@ -271,7 +287,7 @@ registerTool(
   'sld_to_native_operation',
   {
     title: 'Preview a Native Asset Operation',
-    description: 'Preview one studio_deck_apply operation for an asset or path and a slide UUID or alias. Omit frame coordinates for backgrounds. Use .sldasset import for unsupported styles. No execution or writes.',
+    description: 'Preview one studio_deck_apply operation for an asset or path and a slide UUID or alias. Omit frame coordinates for backgrounds. Use report: true for react_reference or unsupported styles requiring .sldasset import. No execution or writes.',
     inputSchema: {
       ...assetInput, ...operationFields,
       report: z.boolean().optional().describe('Include omitted fields and full-package import requirements.'),

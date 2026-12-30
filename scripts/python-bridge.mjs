@@ -31,6 +31,7 @@ export async function pythonChartEdit(file, { slide, object, ...changes }) {
 }
 
 export async function pythonChartMatrix(file) {
-  const { stdout } = await exec(process.env.PYTHON ?? 'python3', ['-B', script, file, '--chart-matrix']);
+  const { stdout } = await exec(process.env.PYTHON ?? 'python3', ['-B', script, file, '--chart-matrix'],
+    { maxBuffer: 4 * 1024 * 1024 });
   return JSON.parse(stdout);
 }

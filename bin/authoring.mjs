@@ -2,6 +2,8 @@ import { z } from 'zod';
 import * as sdk from '../src/index.mjs';
 import { MAX_IMAGE_BASE64 } from '../src/image.mjs';
 import {
+  ChartDataSchema,
+  ChartOptionsSchema,
   GradientSchema,
   MeshPresetSchema,
   ShapeItemSchema,
@@ -31,6 +33,7 @@ const slideSpec = z.strictObject({
   flowSpeed: GradientSchema.shape.flowSpeed,
   grain: GradientSchema.shape.grain,
   transition: SlideSchema.shape.incomingTransition,
+  charts: z.array(ChartOptionsSchema.extend({ data: ChartDataSchema })).optional(),
   images: z.array(z.strictObject({
     name: z.string().min(1).max(120),
     bytes: z.string().min(1).max(MAX_IMAGE_BASE64)
@@ -73,7 +76,8 @@ export const slideSpecs = z.array(slideSpec).min(1).max(500);
 export function buildDeck(slides) {
   jsonText({ slides }, DOCUMENT_LIMIT, 'Slide specifications');
   const objectCount = slides.reduce((total, page) =>
-    total + (page.images?.length ?? 0) + (page.shapes?.length ?? 0) + (page.texts?.length ?? 0), 0);
+    total + (page.images?.length ?? 0) + (page.shapes?.length ?? 0) +
+    (page.charts?.length ?? 0) + (page.texts?.length ?? 0), 0);
   if (objectCount > 10000) throw new RangeError('Deck object limit (10000) exceeded');
   const pages = slides.map(spec => {
     const deck = sdk.createDeck(spec.title, { notes: spec.notes });
@@ -89,9 +93,12 @@ export function buildDeck(slides) {
     } else if (spec.backgroundColor) {
       sdk.setSlideBackground(deck, slide.id, { color: spec.backgroundColor });
     }
-    const emptyPage = () => ({ slides: [{ ...slide, items: [], shapeItems: [] }] });
+    const emptyPage = () => ({ slides: [{ ...slide, items: [], shapeItems: [], chartItems: [] }] });
     if (spec.shapes?.length) {
       slide.shapeItems = spec.shapes.map(item => sdk.addShape(emptyPage(), slide.id, item.kind, item));
+    }
+    if (spec.charts?.length) {
+      slide.chartItems = spec.charts.map(({ data, ...options }) => sdk.addChart(emptyPage(), slide.id, data, options));
     }
     for (const item of spec.texts ?? []) {
       slide.items.push(sdk.addText(emptyPage(), slide.id, item.text, item));
