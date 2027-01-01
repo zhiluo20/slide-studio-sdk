@@ -220,7 +220,7 @@ await writeFile('hello.html', renderHTML(deck), { flag: 'wx' });
 ## What travels in each file
 
 - **Portable document (`.sld`)**: the [0.3 document subset](schemas/document-v0.3.schema.json) covers editable text runs, padding, alignment, line height, embedded PNG/JPEG images, ten shape kinds, editable charts and worksheets, gradients and flowing mesh backgrounds, object order, notes, Morph matching and basic transition metadata. Use `setTextBoxLayout` for individual changes and `setSlidePaintOrder` with all object IDs, back to front.
-- **Reusable asset (`.sldasset`)**: the [eight asset kinds](schemas/asset-v0.3.guide.json) are `text`, `shape`, `chart`, `code_animation`, `code_component`, `scene_3d`, `flowing_background` and `react_reference`. A package carries one asset, not an extra field to paste into a slide. Builders write `0.3`. The SDK also reads valid `0.2` assets and preserves their version on repacking. The manifest and payload must agree.
+- **Reusable asset (`.sldasset`)**: the [nine asset kinds](schemas/asset-v0.3.guide.json) are `text`, `shape`, `chart`, `code_animation`, `code_component`, `scene_3d`, `flowing_background`, `react_reference` and [`vector_drawing`](docs/FORMAT.md#vector-drawings). A package carries one asset, not an extra field to paste into a slide. Builders write `0.3`. The SDK also reads valid `0.2` assets and preserves their version on repacking. The manifest and payload must agree.
 - **Native document (`.sld`)**: Slide Studio can save more than the portable subset. A React reference binding in the native deck requires **v178**. Keep that deck in the app; exporting a reference does not change normal Save or Save As.
 
 ### Dashed borders and React references

@@ -658,6 +658,11 @@ def create_text_asset(title: str, text_item: dict, **metadata: Any) -> dict:
     return _new_asset("text", title, {"textItem": text_item}, **metadata)
 
 
+def create_vector_drawing_asset(title: str, vector_pdf: str, **metadata: Any) -> dict:
+    """Package one base64 PDF page. Native import validates the page and creates a preview."""
+    return _new_asset("vector_drawing", title, {"vectorPDF": vector_pdf}, **metadata)
+
+
 def create_react_reference_asset(
     title: str, react_reference: dict, *, transparent_background: bool = _UNSET, **metadata: Any,
 ) -> dict:
@@ -737,6 +742,8 @@ def pack_asset(asset: Dict[str, Any]) -> bytes:
 
 
 def unpack_asset(archive_bytes: bytes) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+    if isinstance(archive_bytes, (bytes, bytearray)) and archive_bytes.startswith(b"SLAENC01"):
+        raise ValueError("Protected asset. Open the original in Slide Studio to verify it.")
     manifest, asset = _archive.unpack("asset", archive_bytes)
     if manifest["schemaVersion"] != asset.get("schemaVersion") or manifest["kind"] != asset.get("kind"):
         raise ValueError("Invalid asset manifest schemaVersion or kind")
@@ -808,6 +815,8 @@ def to_native_operation(
     asset = validate_asset(asset)
     _profile.string(slide_id, "slide_id", 512, line=True)
     kind = asset["kind"]
+    if kind == "vector_drawing":
+        raise _profile.AssetImportRequired("vectorPDF", "vectorPDF requires import-asset with the .sldasset file")
     if kind == "react_reference":
         raise _profile.AssetImportRequired("reactReference", "reactReference requires import-asset with the .sldasset file")
     if kind == "flowing_background":

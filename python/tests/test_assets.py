@@ -1,4 +1,5 @@
 import base64
+from pathlib import Path
 import copy
 import json
 import unittest
@@ -218,6 +219,23 @@ class AssetTests(unittest.TestCase):
                     sdk.create_text_asset("Text", item)
                 for version in ("0.2", "0.3"):
                     self.assert_invalid({**source, "schemaVersion": version, "textItem": item})
+
+    def test_vector_drawing_uses_existing_package_and_requires_import(self):
+        guide = Path(__file__).resolve().parents[2] / "schemas/asset-v0.3.guide.json"
+        encoded = json.loads(guide.read_text(encoding="utf-8"))["kinds"]["vector_drawing"]["example"]["vectorPDF"]
+        item = sdk.create_vector_drawing_asset("Stroke", encoded, author="Pen")
+        manifest, decoded = sdk.unpack_asset(sdk.pack_asset(item))
+        self.assertEqual(manifest["kind"], "vector_drawing")
+        self.assertEqual(decoded, item)
+        report = sdk.native_operation_report(item, "page")
+        self.assertTrue(report["requiresImport"])
+        self.assertEqual(report["blockedField"], "vectorPDF")
+        for change in ({"schemaVersion": "0.2"}, {"vectorPDF": "data:application/pdf;base64," + encoded},
+                       {"vectorPDF": encoded[:-12]}, {"signature": "fake"}, {"vectorPDF": encoded + "!"}):
+            with self.assertRaises(ValueError):
+                sdk.validate_asset({**item, **change})
+        with self.assertRaisesRegex(ValueError, "Protected asset"):
+            sdk.unpack_asset(b"SLAENC01" + bytes(512))
 
     def test_react_reference_round_trip_is_data_only_and_requires_import(self):
         for variant in ("JS-CSS", "JS-TW", "TS-CSS", "TS-TW"):

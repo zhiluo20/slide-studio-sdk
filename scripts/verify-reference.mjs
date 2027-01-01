@@ -98,17 +98,17 @@ function exchangeAsset(bytes) {
   assert.deepEqual(other.asset, asset);
   const repacked = Buffer.from(other.archive, 'base64');
   assert.deepEqual(unpackAsset(repacked).asset, asset);
-  if (asset.kind === 'react_reference' || asset.textItem?.boxStyle?.borderDash) {
+  if (['react_reference', 'vector_drawing'].includes(asset.kind) || asset.textItem?.boxStyle?.borderDash) {
     const projection = nativeOperationReport(asset, { slide: 'page' });
     assert.deepEqual(other.projection, projection);
     assert.equal(projection.requiresImport, true);
     assert.equal(projection.operation, null);
-    assert.equal(projection.blockedField, asset.kind === 'react_reference' ? 'reactReference' : 'textItem.boxStyle.borderDash');
+    assert.equal(projection.blockedField, ({react_reference: 'reactReference', vector_drawing: 'vectorPDF'})[asset.kind] ?? 'textItem.boxStyle.borderDash');
   }
   return { asset, repacked };
 }
 
-function verifyReturned(original, returned, slide, selection) {
+function verifyReturned(original, returned, slide, selection, media = []) {
   const binding = slide.assetBindings[selection];
   assert.equal(binding.sourceID, original.id);
   if (original.kind === 'react_reference') assert.equal(binding.title, original.title);
@@ -116,6 +116,14 @@ function verifyReturned(original, returned, slide, selection) {
     assert.deepEqual(binding[field], original[field], 'Native binding: ' + field);
   }
   const expected = structuredClone(original);
+  if (original.kind === 'vector_drawing') {
+    const item = slide.mediaItems.find(entry => entry.id === selection);
+    const drawing = media.find(entry => entry.id === item.assetID);
+    assert.equal(drawing.kind, 'png');
+    assert.match(drawing.vectorPDF, /^JVBERi0/);
+    // Native import isolates the unsigned PDF page. Re-export must carry that exact page.
+    expected.vectorPDF = drawing.vectorPDF;
+  }
   if (original.kind === 'text' || original.kind === 'shape') {
     const text = original.kind === 'text';
     const item = expected[text ? 'textItem' : 'shapeItem'];
@@ -150,7 +158,7 @@ function verifyAfterPlayback(receipt) {
   assert.ok(previous.results.every(result => result.passed));
   const groups = Object.fromEntries(['asset', 'portable', 'native'].map(group =>
     [group, previous.results.filter(result => result.group === group).length]));
-  assert.deepEqual(groups, { asset: 24, portable: 2, native: 1 });
+  assert.deepEqual(groups, { asset: 26, portable: 2, native: 1 });
   const nativeResult = previous.results.find(result => result.name === 'mixed-178');
   assert.equal(nativeResult.component, react.reactReference.name);
   if (nativeResult.htmlSHA256) assert.equal(nativeResult.htmlSHA256, digest);
@@ -184,7 +192,7 @@ assert.deepEqual(blankPage.items, []);
 const fixtures = Object.entries(guide.kinds).map(([kind, entry]) => ({
   label: kind, asset: kind === 'react_reference' ? entry.example : { ...entry.example, ...credits },
 }));
-assert.equal(fixtures.length, 8);
+assert.equal(fixtures.length, 9);
 for (const borderDash of Object.keys(patterns)) {
   const boxStyle = { alignment: 'center', borderWidth: 2, border: color('#336699'), borderDash };
   const textItem = { ...guide.kinds.text.example.textItem, text: borderDash, boxStyle };
@@ -209,7 +217,7 @@ for (const { label, asset } of fixtures) {
       const output = join(work, name + '.returned.sldasset');
       native('export-asset', deck, blankPage.id, selection, output);
       const returned = exchangeAsset(readFileSync(output)).asset;
-      const placement = verifyReturned(asset, returned, document.slides[0], selection);
+      const placement = verifyReturned(asset, returned, document.slides[0], selection, document.mediaAssets);
       return { kind: asset.kind, placement };
     });
   }

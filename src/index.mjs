@@ -1152,6 +1152,10 @@ export function createChartAsset(input) {
   return createAsset('chart', input);
 }
 
+export function createVectorDrawingAsset(input) {
+  return createAsset('vector_drawing', input);
+}
+
 export function createReactReferenceAsset(input) {
   return createAsset('react_reference', input);
 }
@@ -1241,6 +1245,11 @@ export function packAsset(asset) {
 }
 
 export function unpackAsset(archiveBytes) {
+  if ((archiveBytes instanceof Uint8Array || archiveBytes instanceof ArrayBuffer) &&
+      Buffer.from(archiveBytes instanceof Uint8Array ? archiveBytes.subarray(0, 8) : archiveBytes.slice(0, 8))
+        .toString('latin1') === 'SLAENC01') {
+    throw new TypeError('Protected asset. Open the original in Slide Studio to verify it.');
+  }
   const { manifest, payload } = readPackage(archiveBytes, 'asset-manifest.json', 'asset.json', ASSET_PAYLOAD_LIMIT, 4 * MEBIBYTE);
   if (manifest?.format !== 'studio.slide.asset' || manifest.asset !== 'asset.json' ||
       !AssetVersionSchema.safeParse(manifest.schemaVersion).success || Object.keys(manifest).length !== 5) {
@@ -1446,6 +1455,7 @@ export function compareAssets(original, returned) {
 
 function compileNativeOperation(valid, options) {
   if (valid.kind === 'react_reference') requireAssetImport('react_reference', 'reactReference');
+  if (valid.kind === 'vector_drawing') requireAssetImport('vector_drawing', 'vectorPDF');
   const slide = options?.slide;
   if (typeof slide !== 'string' || !slide.trim() || slide !== slide.trim()) {
     throw new TypeError('toNativeOperation: options.slide (slide UUID or alias) is required');

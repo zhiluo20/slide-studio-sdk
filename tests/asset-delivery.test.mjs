@@ -1,3 +1,4 @@
+import { createVectorDrawingAsset } from '../src/index.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -489,9 +490,9 @@ test('the current schemas cover eight kinds, all builders write 0.3 and legacy a
   assert.match(document.title, /0\.3$/);
   assert.match(asset.$id, /\/asset-v0\.3\.schema\.json$/);
   assert.match(asset.title, /0\.3$/);
-  assert.equal(asset.oneOf.length, 8);
+  assert.equal(asset.oneOf.length, 9);
   const branches = new Map(asset.oneOf.map(branch => [branch.properties.kind.const, branch]));
-  assert.equal(branches.size, 8);
+  assert.equal(branches.size, 9);
   const { operationAssets } = exchangeFixtures();
   for (const ordinary of operationAssets) {
     assert.equal(ordinary.schemaVersion, '0.3');
@@ -662,7 +663,7 @@ test('the native guide has stable examples that compile without running authored
   const schema = JSON.parse(read('../schemas/asset-v0.3.schema.json'));
   assert.deepEqual(schema, getJSONSchemas().asset);
   assert.deepEqual(JSON.parse(read('../schemas/document-v0.3.schema.json')), getJSONSchemas().document);
-  assert.equal(Object.keys(guide.kinds).length, 8);
+  assert.equal(Object.keys(guide.kinds).length, 9);
   for (const variant of schema.oneOf) {
     const kind = variant.properties.kind.const;
     const entry = guide.kinds[kind];
@@ -670,11 +671,11 @@ test('the native guide has stable examples that compile without running authored
     assert.deepEqual(entry.required, variant.required);
     const asset = validateAsset(entry.example);
     const report = nativeOperationReport(asset, target);
-    if (kind === 'react_reference') {
+    if (kind === 'react_reference' || kind === 'vector_drawing') {
       assert.deepEqual(entry.native, {
         operation: null, defaultSize: null, placement: 'center', omittedFields: [], requiresImport: true,
       });
-      assert.deepEqual(report, { operation: null, omittedFields: [], requiresImport: true, blockedField: 'reactReference' });
+      assert.deepEqual(report, { operation: null, omittedFields: [], requiresImport: true, blockedField: kind === 'react_reference' ? 'reactReference' : 'vectorPDF' });
       assert.throws(() => toNativeOperation(asset, target), /import-asset/);
     } else {
       assert.equal(report.operation.op, entry.native.operation);
@@ -761,4 +762,20 @@ test('a package-only property is not an invalid asset, and validation errors are
     changed: ['chartData.worksheet.design.legendOffsetX', 'chartData.worksheet.design.titleOffsetX'],
     added: [],
   });
+});
+
+test('vector drawings round-trip as one PDF and cannot grant signing privileges', () => {
+  const { vectorPDF } = JSON.parse(read('../schemas/asset-v0.3.guide.json')).kinds.vector_drawing.example;
+  const input = { title: 'Stroke', vectorPDF, author: 'Pen' };
+  const asset = createVectorDrawingAsset(input);
+  assert.equal(buildAsset({ ...input, kind: 'vector_drawing' }).vectorPDF, vectorPDF);
+  assert.deepEqual(unpackAsset(packAsset(asset)).asset, asset);
+  assert.deepEqual(nativeOperationReport(asset), {
+    operation: null, omittedFields: [], requiresImport: true, blockedField: 'vectorPDF'
+  });
+  for (const change of [{ schemaVersion: '0.2' }, { vectorPDF: vectorPDF.slice(0, -12) },
+    { vectorPDF: vectorPDF + '!' }, { signedOrigin: {} }, { vectorPDF: 'data:application/pdf;base64,' + vectorPDF }]) {
+    assert.throws(() => packAsset({ ...asset, ...change }));
+  }
+  assert.throws(() => unpackAsset(Buffer.from('SLAENC01')), /Protected asset/);
 });

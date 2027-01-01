@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import math
 import re
 import unicodedata
@@ -22,6 +23,7 @@ _KINDS = {
     "code_component": ("language source", "parameters transparentBackground"),
     "code_animation": ("markup", "stylesheet editableTextSlots transparentBackground"),
     "react_reference": ("reactReference", "transparentBackground"),
+    "vector_drawing": ("vectorPDF", ""),
     "scene_3d": ("nodes", "background camera lighting timeline allowsOrbit"),
     "flowing_background": ("gradient", ""),
     "text": ("textItem", ""),
@@ -413,6 +415,15 @@ def normalize(asset: dict) -> dict:
         _component(valid)
     elif kind == "code_animation":
         _animation(valid)
+    elif kind == "vector_drawing":
+        value = valid["vectorPDF"]
+        if valid["schemaVersion"] != ASSET_SCHEMA_VERSION:
+            raise ValueError("vector_drawing requires schemaVersion 0.3")
+        if not isinstance(value, str) or not 16 <= len(value) <= ASSET_LIMIT or not value.startswith("JVBERi0"):
+            raise ValueError("vectorPDF: expected base64 PDF data")
+        pdf = base64.b64decode(value, validate=True)
+        if base64.b64encode(pdf).decode("ascii") != value or not pdf[-1024:].rstrip().endswith(b"%%EOF"):
+            raise ValueError("vectorPDF: expected canonical base64 PDF data")
     elif kind == "react_reference":
         if valid["schemaVersion"] != ASSET_SCHEMA_VERSION:
             raise ValueError("react_reference requires schemaVersion 0.3")

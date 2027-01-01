@@ -362,6 +362,11 @@ export interface ReactReference {
   creativeTrigger?: 'click' | 'hover';
   creativeImages?: Record<string, CreativeImageItem[]>;
 }
+export interface VectorDrawingAsset extends AssetMetadata<typeof ASSET_SCHEMA_VERSION> {
+  kind: 'vector_drawing';
+  vectorPDF: string;
+}
+
 export interface ReactReferenceAsset extends AssetMetadata<typeof ASSET_SCHEMA_VERSION> {
   kind: 'react_reference';
   transparentBackground?: boolean;
@@ -531,7 +536,7 @@ export interface ChartAsset extends AssetMetadata {
 
 export type StructuredAsset =
   | CodeComponentAsset | CodeAnimationAsset | Scene3DAsset | FlowingBackgroundAsset
-  | TextAsset | ShapeAsset | ChartAsset | ReactReferenceAsset;
+  | TextAsset | ShapeAsset | ChartAsset | ReactReferenceAsset | VectorDrawingAsset;
 export const AssetSchema: import('zod').ZodType<StructuredAsset>;
 
 type NativeFrame = { slide: string; x: number; y: number; width: number; height: number };
@@ -572,6 +577,7 @@ export type NativeChartData = { title: string; unit: string } & (
 );
 type NativeOperations = {
   react_reference: never;
+  vector_drawing: never;
   text: NativeFrame & { op: 'addText'; text: string; fontSize: number; textStyle?: NativeTextStyle };
   shape: NativeFrame & { op: 'addShape'; kind: ShapeKind; fill: string };
   chart: NativeFrame & { op: 'addChart'; data: NativeChartData };
@@ -664,6 +670,7 @@ export function createScene3DAsset(input: AssetInput & {
 export function createFlowingBackgroundAsset(input: AssetInput & { gradient: Gradient }): CurrentAsset<FlowingBackgroundAsset>;
 export function createTextAsset(input: AssetInput & { textItem: DashedTextAsset['textItem'] }): DashedTextAsset;
 export function createTextAsset(input: AssetInput & { textItem: AssetTextItem }): CurrentTextAsset;
+export function createVectorDrawingAsset(input: AssetInput & { vectorPDF: string }): VectorDrawingAsset;
 export function createReactReferenceAsset(input: AssetInput & {
   reactReference: ReactReference;
   transparentBackground?: boolean;
@@ -684,7 +691,7 @@ export type AssetManifest = {
   asset: 'asset.json';
   assetSHA256: string;
 } & (
-  | { schemaVersion: '0.2'; kind: Exclude<StructuredAsset['kind'], 'react_reference'> }
+  | { schemaVersion: '0.2'; kind: Exclude<StructuredAsset['kind'], 'react_reference' | 'vector_drawing'> }
   | { schemaVersion: typeof ASSET_SCHEMA_VERSION; kind: StructuredAsset['kind'] }
 );
 export function unpackAsset(archiveBytes: Uint8Array | ArrayBuffer): { manifest: AssetManifest; asset: StructuredAsset };
@@ -693,12 +700,15 @@ export function toNativeOperation<Asset extends StructuredAsset>(
   options: NativeOperationOptions
 ): NativeOperations[Asset['kind']];
 export type NativeOperationReport<Asset extends StructuredAsset = StructuredAsset> =
-  Asset extends ReactReferenceAsset
+  Asset extends VectorDrawingAsset
+    ? { omittedFields: []; requiresImport: true; blockedField: 'vectorPDF'; operation: null }
+    : Asset extends ReactReferenceAsset
     ? { omittedFields: []; requiresImport: true; blockedField: 'reactReference'; operation: null }
     : { omittedFields: string[] } & (
       | { requiresImport: false; blockedField: null; operation: NativeOperations[Asset['kind']] }
       | { requiresImport: true; blockedField: string; operation: null }
     );
+export function nativeOperationReport(asset: VectorDrawingAsset, options?: NativeOperationOptions): NativeOperationReport<VectorDrawingAsset>;
 export function nativeOperationReport(asset: ReactReferenceAsset, options?: NativeOperationOptions): NativeOperationReport<ReactReferenceAsset>;
 export function nativeOperationReport<Asset extends StructuredAsset>(
   asset: Asset,

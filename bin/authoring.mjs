@@ -128,6 +128,7 @@ const builders = {
   text: sdk.createTextAsset,
   shape: sdk.createShapeAsset,
   chart: sdk.createChartAsset,
+  vector_drawing: sdk.createVectorDrawingAsset,
 };
 
 export const assetKinds = Object.keys(builders);

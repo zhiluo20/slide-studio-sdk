@@ -66,6 +66,11 @@ const fidelity = {
     en: 'Keep line breaks and text runs in sync. Set borderDash only with a positive borderWidth. Use the package to preserve rich styles and insets.',
     zh: '保留换行，分段文字与全文须一致。只有边框宽度大于零时才设置 borderDash。复杂样式和内边距应使用完整素材包。',
   },
+  vector_drawing: {
+    preserve: ['vectorPDF'],
+    en: 'Supply one self-contained PDF page as canonical base64. Import the package in Slide Studio.',
+    zh: '单页 PDF 使用规范的 base64 编码，通过素材包导入，预览图由客户端生成。',
+  },
   react_reference: {
     preserve: ['reactReference', 'transparentBackground'],
     en: 'Reference the installed React Bits name, revision and variant. Include only the adjustments and replacement images. Use import-asset, never inline source or a remote URL.',
@@ -87,6 +92,26 @@ examples.push({
     variant: 'JS-CSS',
   },
 });
+// A generated, self-contained example with a single blue pen stroke.
+function strokePDF() {
+  const stroke = '0.1 0.4 0.9 RG 3 w 8 8 m 12 50 52 14 56 56 c S\n';
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 64 64] /Resources << >> /Contents 4 0 R >>',
+    '<< /Length ' + stroke.length + ' >>\nstream\n' + stroke + 'endstream',
+  ];
+  let pdf = '%PDF-1.4\n';
+  let xref = 'xref\n0 5\n0000000000 65535 f \n';
+  for (const [i, object] of objects.entries()) {
+    xref += String(pdf.length).padStart(10, '0') + ' 00000 n \n';
+    pdf += String(i + 1) + ' 0 obj\n' + object + '\nendobj\n';
+  }
+  pdf += xref + 'trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n' + pdf.length + '\n%%EOF\n';
+  return Buffer.from(pdf, 'ascii').toString('base64');
+}
+examples.push({ schemaVersion: ASSET_SCHEMA_VERSION, kind: 'vector_drawing', title: 'Stroke',
+  recommendedSize: { width: 64, height: 64 }, vectorPDF: strokePDF() });
 const guideSchema = z.toJSONSchema(AssetSchema, { io: 'input', metadata: assetGuideMetadata });
 for (const [index, variant] of guideSchema.oneOf.entries()) {
   const fields = variant.properties;
@@ -109,7 +134,7 @@ for (const [index, variant] of guideSchema.oneOf.entries()) {
     example.shapeItem.id = placeholder(1);
     example.shapeItem.matchID = placeholder(2);
   }
-  const operation = kind === 'react_reference' ? null : toNativeOperation(example, { slide: 'page' });
+  const operation = ['react_reference', 'vector_drawing'].includes(kind) ? null : toNativeOperation(example, { slide: 'page' });
   const defaults = {};
   for (const [name, field] of Object.entries(fields)) {
     if (Object.hasOwn(field, 'default')) defaults[name] = field.default;

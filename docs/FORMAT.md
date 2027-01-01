@@ -152,7 +152,7 @@ Only use files approved for reuse. Original bytes and embedded metadata travel w
 
 ## Single assets
 
-[Asset schema 0.3](../schemas/asset-v0.3.schema.json) · [Guide to all eight kinds](../schemas/asset-v0.3.guide.json) · [Archived 0.2 schema](../schemas/asset-v0.2.schema.json)
+[Asset schema 0.3](../schemas/asset-v0.3.schema.json) · [Guide to all nine kinds](../schemas/asset-v0.3.guide.json) · [Archived 0.2 schema](../schemas/asset-v0.2.schema.json)
 
 Assets require `schemaVersion`, UUID `id`, `kind`, `title` and their corresponding content. Optional metadata includes `description`, `author`, `license`, `tags` and `recommendedSize`. Use the asset builders to supply IDs and defaults. The text and shape builders take a native-style text or shape record rather than an entire slide.
 
@@ -166,10 +166,29 @@ Assets require `schemaVersion`, UUID `id`, `kind`, `title` and their correspondi
 | `scene_3d` | `createScene3DAsset` | Nodes, optional camera, lights, orbit and timeline | `addScene3D` |
 | `flowing_background` | `createFlowingBackgroundAsset` | `gradient` | `setSlideBackground` |
 | `react_reference` | `createReactReferenceAsset` | `reactReference` and optional `transparentBackground` | None. Import the complete asset. |
+| `vector_drawing` | `createVectorDrawingAsset` | `vectorPDF` containing a single self-contained PDF page | Import the complete asset. |
 
 For CSS animations, use supported, well-formed, closed HTML/SVG elements. Unadorned text, event handlers, scripts, document declarations and remote HTTP references are rejected. The standard SVG `xmlns` declaration is a namespace, not a fetched asset. A local SVG `href` names an ID in the same fragment. Use an explicit `transparentBackground` if a backdrop is required. The option changes the host surface; it cannot erase pixels drawn by a program.
 
 For charts, retain the worksheet, cached series and styles together. Stored row and column indices and the native command protocol differ; use the compiler instead of copying the worksheet object into an operation. The native chart applies `design.theme` first and explicit styles second. A null theme clears the theme marker. For scenes, a supplied camera without `fov` defaults to 40°. Do not put external textures or private app components in the exchange package.
+
+### Vector drawings
+
+Use the `vector_drawing` variant of the 0.3 asset schema for a single PDF page. Keep the complete UTF-8 JSON within 2 MiB, including base64 expansion and metadata. A drawing needs no path, second image or extra ZIP member. The native importer validates and isolates the page and creates its PNG preview. The SDK checks the base64 encoding, PDF envelope and size. It does not parse PDF page trees. Native import can still reject malformed, encrypted or multi-page input.
+
+```js
+import { readFile } from 'node:fs/promises';
+import { createVectorDrawingAsset, packAsset } from '@slidestudio/sdk';
+
+const vectorPDF = (await readFile('drawing.pdf')).toString('base64');
+const drawing = createVectorDrawingAsset({ title: 'Ink', vectorPDF,
+  recommendedSize: { width: 640, height: 360 } });
+const packageBytes = packAsset(drawing);
+```
+
+Python uses `create_vector_drawing_asset("Ink", encoded_pdf, recommended_size={"width":640,"height":360})` followed by `pack_asset`. Both native operation reports indicate that `vectorPDF` requires complete asset import.
+
+The public SDK creates unsigned exchange packages. An author field is supplied metadata. A manifest digest checks payload integrity and cannot verify identity. Open protected app exports in Slide Studio for verification. The SDK rejects these packages and supplies no signing credentials or app decryption material. Keep all original credits and license notices when reusing artwork.
 
 ### React references
 

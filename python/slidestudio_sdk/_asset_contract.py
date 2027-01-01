@@ -142,7 +142,8 @@ NATIVE_OMITTED_FIELDS = {
         "textItem.id",
         "textItem.morphID"
     ],
-    "react_reference": []
+    "react_reference": [],
+    "vector_drawing": []
 }
 ANIMATION_LIMITS = {
     "author": 120,

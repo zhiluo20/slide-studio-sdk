@@ -1294,6 +1294,21 @@ export const ReactReferenceAssetSchema = z.strictObject({
   }),
 });
 
+// The SDK transports the PDF as opaque data. The native importer validates
+// the page count and dimensions and derives the raster preview locally.
+export const VectorDrawingAssetSchema = z.strictObject({
+  ...AssetCommonFields,
+  schemaVersion: z.literal(ASSET_SCHEMA_VERSION),
+  kind: z.literal('vector_drawing'),
+  vectorPDF: z.string().min(16).max(ASSET_PAYLOAD_LIMIT).regex(/^JVBERi0[A-Za-z0-9+/]*={0,2}$/)
+    .refine(value => {
+      if (value.length > ASSET_PAYLOAD_LIMIT || value.length % 4) return false;
+      const pdf = Buffer.from(value, 'base64');
+      return pdf.toString('base64') === value && pdf.subarray(-1024).toString('latin1').trimEnd().endsWith('%%EOF');
+    }, 'Expected canonical base64 PDF data')
+    .meta({ contentEncoding: 'base64', contentMediaType: 'application/pdf' }),
+});
+
 export const AssetSchema = z.discriminatedUnion('kind', [
   TextAssetSchema,
   CodeComponentAssetSchema,
@@ -1303,6 +1318,7 @@ export const AssetSchema = z.discriminatedUnion('kind', [
   ChartAssetSchema,
   ShapeAssetSchema,
   ReactReferenceAssetSchema,
+  VectorDrawingAssetSchema,
 ]);
 
 const catalogFields = ['id', 'author', 'license', 'description', 'tags', 'recommendedSize'];
@@ -1315,4 +1331,5 @@ export const NATIVE_OMITTED_FIELDS = Object.freeze({
   shape: [...catalogFields, 'title', 'shapeItem.id', 'shapeItem.matchID'],
   text: [...catalogFields, 'title', 'textItem.id', 'textItem.morphID'],
   react_reference: [],
+  vector_drawing: [],
 });

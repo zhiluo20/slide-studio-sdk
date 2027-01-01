@@ -1,8 +1,8 @@
 {
   "schemaVersion": "0.3",
   "sdkVersion": "0.3.0",
-  "schemaSHA256": "f44f4114baa505ac3c166eb30ffb68a6701e365ff0abe87c0e54bc639ebec66c",
-  "sourceSHA256": "075e1102cf49be53abbb90fc8dda50b96195b1d9db5059045d6a4dd13d31bf6b",
+  "schemaSHA256": "7eafd415768649156ca2d94efa448bb7ef9eb1691dd8fbe7503729074a526da7",
+  "sourceSHA256": "c8d88d81ef4520f678e4c38a8fbe3a378e95beecc2d88b814218b85141ea736a",
   "credits": {
     "limits": {
       "author": 120,
@@ -4937,6 +4937,115 @@
         ],
         "en": "Reference the installed React Bits name, revision and variant. Include only the adjustments and replacement images. Use import-asset, never inline source or a remote URL.",
         "zh": "指定本机 React Bits 组件名称、修订版本和变体，仅携带调整值和替换图片。使用素材导入，不写入组件代码或远程脚本地址。"
+      }
+    },
+    "vector_drawing": {
+      "fields": {
+        "schemaVersion": {
+          "type": "string",
+          "const": "0.3"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+        },
+        "title": {
+          "type": "string",
+          "maxUtf8Bytes": 120,
+          "nonempty": true,
+          "singleLine": true
+        },
+        "description": {
+          "type": "string",
+          "maxUtf8Bytes": 1024,
+          "nonempty": false,
+          "singleLine": false
+        },
+        "tags": {
+          "maxItems": 16,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxUtf8Bytes": 48,
+            "nonempty": true,
+            "singleLine": true
+          }
+        },
+        "author": {
+          "type": "string",
+          "maxUtf8Bytes": 120,
+          "nonempty": true,
+          "singleLine": true
+        },
+        "license": {
+          "type": "string",
+          "maxUtf8Bytes": 64,
+          "nonempty": true,
+          "singleLine": true
+        },
+        "recommendedSize": {
+          "type": "object",
+          "properties": {
+            "width": {
+              "type": "number",
+              "minimum": 24,
+              "maximum": 1920
+            },
+            "height": {
+              "type": "number",
+              "minimum": 24,
+              "maximum": 1080
+            }
+          },
+          "required": [
+            "width",
+            "height"
+          ],
+          "additionalProperties": false
+        },
+        "kind": {
+          "type": "string",
+          "const": "vector_drawing"
+        },
+        "vectorPDF": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 2097152,
+          "pattern": "^JVBERi0[A-Za-z0-9+/]*={0,2}$"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "id",
+        "title",
+        "kind",
+        "vectorPDF"
+      ],
+      "defaults": {},
+      "example": {
+        "schemaVersion": "0.3",
+        "id": "00000000-0000-4000-8000-000000000090",
+        "title": "Stroke",
+        "recommendedSize": {
+          "width": 64,
+          "height": 64
+        },
+        "kind": "vector_drawing",
+        "vectorPDF": "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA2NCA2NF0gL1Jlc291cmNlcyA8PCA+PiAvQ29udGVudHMgNCAwIFIgPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCA0NyA+PgpzdHJlYW0KMC4xIDAuNCAwLjkgUkcgMyB3IDggOCBtIDEyIDUwIDUyIDE0IDU2IDU2IGMgUwplbmRzdHJlYW0KZW5kb2JqCnhyZWYKMCA1CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDU4IDAwMDAwIG4gCjAwMDAwMDAxMTUgMDAwMDAgbiAKMDAwMDAwMDIxNyAwMDAwMCBuIAp0cmFpbGVyCjw8IC9TaXplIDUgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjMxMwolJUVPRgo="
+      },
+      "native": {
+        "operation": null,
+        "defaultSize": null,
+        "placement": "center",
+        "omittedFields": [],
+        "requiresImport": true
+      },
+      "fidelity": {
+        "preserve": [
+          "vectorPDF"
+        ],
+        "en": "Supply one self-contained PDF page as canonical base64. Import the package in Slide Studio.",
+        "zh": "单页 PDF 使用规范的 base64 编码，通过素材包导入，预览图由客户端生成。"
       }
     }
   }

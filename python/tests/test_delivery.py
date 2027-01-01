@@ -64,10 +64,13 @@ class DeliveryTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "description:"):
             sdk.validate_asset({**asset, "description": "\udfff"})
 
-    def test_eight_guide_examples(self):
+    def test_all_guide_examples(self):
         guide = load_guide()
         self.assertEqual(guide["schemaVersion"], sdk.ASSET_SCHEMA_VERSION)
-        self.assertEqual(len(guide["kinds"]), 8)
+        self.assertEqual(set(guide["kinds"]), {
+            "text", "code_component", "code_animation", "scene_3d", "flowing_background",
+            "chart", "shape", "react_reference", "vector_drawing",
+        })
         self.assertEqual(guide["kinds"]["react_reference"]["native"], {
             "operation": None, "defaultSize": None, "placement": "center", "omittedFields": [], "requiresImport": True,
         })
@@ -79,9 +82,11 @@ class DeliveryTests(unittest.TestCase):
                 returned = sdk.unpack_asset(sdk.pack_asset(asset))[1]
                 self.assertEqual(sdk.compare_assets(asset, returned), EMPTY_DIFF)
                 report = sdk.native_operation_report(returned, "page")
-                if kind == "react_reference":
+                if kind in {"react_reference", "vector_drawing"}:
+                    self.assertTrue(entry["native"]["requiresImport"])
                     self.assertEqual(report, {
-                        "operation": None, "omittedFields": [], "requiresImport": True, "blockedField": "reactReference",
+                        "operation": None, "omittedFields": [], "requiresImport": True,
+                        "blockedField": "vectorPDF" if kind == "vector_drawing" else "reactReference",
                     })
                     with self.assertRaisesRegex(ValueError, "import-asset"):
                         sdk.to_native_operation(returned, "page")

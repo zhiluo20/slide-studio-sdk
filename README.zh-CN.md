@@ -295,7 +295,7 @@ Mac 上按住 ⌘ 可多选图表元素。选中状态不写入文件。用 SDK 
 ## 文稿和素材的区别
 
 - **便携交换稿（`.sld`）**：[0.3 文稿子集](schemas/document-v0.3.schema.json)支持多段文字、对齐、内边距、行距、内嵌 PNG/JPEG、10 种形状、可编辑图表及工作表、渐变和流动 Mesh、图层顺序、备注、Morph 匹配与基础转场。用 `setTextBoxLayout` 局部改排版，`setSlidePaintOrder` 从底到顶设置完整顺序。
-- **单件素材（`.sldasset`）**：[八类素材](schemas/asset-v0.3.guide.json)包括 `text`、`shape`、`chart`、`code_animation`、`code_component`、`scene_3d`、`flowing_background` 和 `react_reference`。一包一件，不可直接塞进文稿 JSON。新建统一写 `0.3`；读取合法的 `0.2` 素材再打包时保留原版本。清单与内容的版本必须一致。
+- **单件素材（`.sldasset`）**：[九类素材](schemas/asset-v0.3.guide.json)包括 `text`、`shape`、`chart`、`code_animation`、`code_component`、`scene_3d`、`flowing_background`、`react_reference` 和 [`vector_drawing`](docs/FORMAT.md#vector-drawings)。一包一件，不可直接塞进文稿 JSON。新建统一写 `0.3`；读取合法的 `0.2` 素材再打包时保留原版本。清单与内容的版本必须一致。
 - **原生文稿（`.sld`）**：App 可保存超出便携子集的内容。在整稿中保存 React 引用绑定需要 **v178**，请用配套 App 打开。导出引用不会改变原生文稿的普通保存或另存为方式。
 - **边界**：看到组件封面并不代表已实播。当前交换格式不支持视频、音频、可编辑 SVG 导入、任意组合布局和组件纹理。素材重新实例化会创建新对象；来源、许可、标签、控件别名与槽位描述不保证随文稿往返。分发时保留授权原件。
 
