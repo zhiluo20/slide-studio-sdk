@@ -1,0 +1,32 @@
+# DeepSeek Harness (dsh) configuration examples for Slide Studio
+# Paste into your profile's `cordis.patch.yml`
+
+# Option 1: Native Cordis plugin (registers offline SDK tools + automatic Live Editor Bridge)
+# Install first: `dsh plugin --profile web add dsh-plugin-slide-studio`
+plugins:
+  - id: slide-studio
+    name: 'dsh-plugin-slide-studio'
+    config:
+      workspaceRoot: './slide-studio-workspace'
+      enableLiveBridge: true
+
+# Option 2: Standard MCP client via @deepseek-ai/dsh-mcp-client (stdio offline + auto live bridge)
+mcp-client:
+  - id: mcp-slide-studio
+    name: '@deepseek-ai/dsh-mcp-client'
+    config:
+      serverName: slide-studio
+      transport: stdio
+      command: npx
+      args: ['-y', '@slidestudio/mcp@0.3.0', '--root', './slide-studio-workspace', '--live']
+
+  # Option 3: Direct Streamable HTTP to running Slide Studio Mac Live MCP Bridge
+  # Copy URL & Bearer token from Slide Studio -> External Tools -> 对外实时 MCP 桥接
+  - id: mcp-slide-studio-live
+    name: '@deepseek-ai/dsh-mcp-client'
+    config:
+      serverName: slide-studio-live
+      transport: streamable-http
+      url: 'http://127.0.0.1:41927/mcp'
+      headers:
+        Authorization: !!js '`Bearer ${process.env.SLIDE_STUDIO_LIVE_TOKEN}`'

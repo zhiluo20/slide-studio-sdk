@@ -1,0 +1,50 @@
+{
+  "name": "slide-studio",
+  "version": "0.3.0",
+  "description": "Create, inspect, validate, unpack, and live-edit Slide Studio (.sld) presentations and 8 structured reusable asset kinds (.sldasset).",
+  "author": {
+    "name": "Zhi Luo",
+    "url": "https://github.com/zhiluo20/slide-studio-sdk"
+  },
+  "homepage": "https://github.com/zhiluo20/slide-studio-sdk",
+  "repository": "https://github.com/zhiluo20/slide-studio-sdk",
+  "license": "Apache-2.0",
+  "keywords": [
+    "slide-studio",
+    "presentations",
+    "slides",
+    "sld",
+    "sldasset",
+    "charts",
+    "webgl",
+    "glsl",
+    "3d",
+    "animation",
+    "design"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Slide Studio",
+    "shortDescription": "Create editable .sld decks, interactive assets, and live-edit in Slide Studio",
+    "longDescription": "Author portable, fully editable Slide Studio presentations (.sld) and reusable structured visual assets (.sldasset) directly from Codex.\n\n**Portable Decks & 8 Structured Asset Kinds**\n\n- Build multi-slide presentations with native typography, shapes, glass charts (v180), transitions, and speaker notes.\n- Package offline-safe CSS/SVG animations, interactive Canvas/WebGL/GLSL components with live parameter sliders, native 3D scenes, animated Mesh backgrounds, and React references.\n- Inspect, validate, and unpack exchange .sld and .sldasset archives with strict schema and checksum verification.\n\n**Optional Live Mac Editor Bridge**\n\n- Enable the opt-in local loopback MCP Bridge in Slide Studio for Mac to read the active presentation, apply atomic undoable (⌘Z) edits, capture WYSIWYG slide previews, and launch playback in real time.",
+    "developerName": "Zhi Luo",
+    "category": "Creativity",
+    "capabilities": [
+      "Read",
+      "Write",
+      "Interactive"
+    ],
+    "websiteURL": "https://github.com/zhiluo20/slide-studio-sdk",
+    "supportURL": "https://github.com/zhiluo20/slide-studio-sdk/issues",
+    "defaultPrompt": [
+      "Create a 6-slide Slide Studio (.sld) product launch deck with frosted glass charts",
+      "Build a reusable GLSL shader background .sldasset with editable speed and intensity sliders",
+      "Inspect my active Slide Studio deck via the live bridge and refine slide 1 typography and motion"
+    ],
+    "brandColor": "#0A1B33",
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/logo.png",
+    "screenshots": []
+  }
+}

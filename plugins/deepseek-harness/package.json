@@ -1,0 +1,45 @@
+{
+  "name": "dsh-plugin-slide-studio",
+  "version": "0.3.0",
+  "private": true,
+  "description": "DeepSeek Harness (Cordis) plugin for Slide Studio — create/validate portable .sld decks & .sldasset packages, plus optional real-time control of Slide Studio for Mac via loopback MCP bridge.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "Zhi Luo",
+  "main": "./index.mjs",
+  "exports": {
+    ".": "./index.mjs"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "cordis",
+    "slide-studio",
+    "presentations",
+    "sld",
+    "mcp"
+  ],
+  "files": [
+    "index.mjs",
+    "lib/live-bridge.mjs",
+    "README.md",
+    "cordis.patch.example.yml",
+    "dsh-mcp-market.entry.json",
+    "skills/slide-studio/SKILL.md"
+  ],
+  "scripts": {
+    "test": "node --test tests/plugin.test.mjs"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "*",
+    "@deepseek-ai/dsh-base": "*",
+    "@slidestudio/sdk": "0.3.0"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": { "optional": true },
+    "@deepseek-ai/dsh-base": { "optional": true }
+  },
+  "devDependencies": {
+    "@slidestudio/sdk": "file:../.."
+  }
+}

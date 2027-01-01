@@ -1,0 +1,12 @@
+{
+  "id": "slide-studio",
+  "name": "Slide Studio",
+  "description": "Create, validate, unpack editable Slide Studio (.sld) decks & 8 structured asset kinds (.sldasset), with optional real-time loopback bridge to Slide Studio for Mac.",
+  "category": "design",
+  "package": "@slidestudio/mcp",
+  "repository": "https://github.com/zhiluo20/slide-studio-sdk",
+  "transport": "stdio",
+  "command": "npx",
+  "args": ["-y", "@slidestudio/mcp@0.3.0", "--live"],
+  "tags": ["slides", "presentations", "design", "charts", "webgl", "3d"]
+}

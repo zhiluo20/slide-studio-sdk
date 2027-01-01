@@ -1,0 +1,24 @@
+{
+  "name": "slide-studio",
+  "owner": {
+    "name": "Zhi Luo",
+    "url": "https://github.com/zhiluo20/slide-studio-sdk"
+  },
+  "plugins": [
+    {
+      "name": "slide-studio",
+      "version": "0.3.0",
+      "description": "Create, validate, unpack, and live-edit Slide Studio (.sld) presentations and 8 structured reusable asset kinds (.sldasset).",
+      "source": {
+        "source": "local",
+        "path": "./plugins/codex/slide-studio"
+      },
+      "interface": {
+        "displayName": "Slide Studio",
+        "shortDescription": "Author editable .sld decks, interactive assets, and live-control Slide Studio",
+        "category": "Creativity",
+        "capabilities": ["Read", "Write", "Interactive"]
+      }
+    }
+  ]
+}

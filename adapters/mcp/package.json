@@ -19,6 +19,7 @@
   },
   "files": [
     "bin/slide-studio-mcp.mjs",
+    "bin/live-bridge.mjs",
     "bin/verify-stdio.mjs",
     "README.md",
     "LICENSE",

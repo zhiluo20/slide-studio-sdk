@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "slide-studio": {
+      "command": "npx",
+      "args": ["-y", "@slidestudio/mcp@0.3.0", "--live"],
+      "env_vars": [
+        "SLIDE_STUDIO_LIVE_MCP",
+        "SLIDE_STUDIO_LIVE_URL",
+        "SLIDE_STUDIO_LIVE_TOKEN",
+        "SLIDE_STUDIO_LIVE_DISCOVERY"
+      ]
+    }
+  }
+}

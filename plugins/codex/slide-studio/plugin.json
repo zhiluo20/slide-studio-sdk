@@ -1,0 +1,44 @@
+{
+  "schema_version": "v1",
+  "name": "slide-studio",
+  "display_name": "Slide Studio",
+  "version": "0.3.0",
+  "description": "Create, inspect, validate, unpack, and live-edit Slide Studio (.sld) presentations and 8 structured reusable asset kinds (.sldasset).",
+  "author": {
+    "name": "Zhi Luo",
+    "url": "https://github.com/zhiluo20/slide-studio-sdk"
+  },
+  "homepage": "https://github.com/zhiluo20/slide-studio-sdk",
+  "repository": "https://github.com/zhiluo20/slide-studio-sdk",
+  "license": "Apache-2.0",
+  "keywords": [
+    "slide-studio",
+    "presentations",
+    "slides",
+    "sld",
+    "sldasset",
+    "charts",
+    "webgl",
+    "glsl",
+    "3d",
+    "animation",
+    "design"
+  ],
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "extensions": {
+    "com.openai": {
+      "presentation": {
+        "displayName": "Slide Studio",
+        "shortDescription": "Create editable .sld decks, interactive assets, and live-edit in Slide Studio",
+        "category": "Creativity",
+        "brandColor": "#0A1B33",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/logo.png"
+      },
+      "mcpServerMappings": {
+        "primary": ".mcp.json"
+      }
+    }
+  }
+}

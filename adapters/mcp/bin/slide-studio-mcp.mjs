@@ -40,6 +40,7 @@ import {
   readDocument,
   writeOutput,
 } from '@slidestudio/sdk/cli/local-files';
+import { LIVE_TOOL_SPECS, callLiveBridge, getLiveBridgeStatus } from './live-bridge.mjs';
 
 const assetKinds = AssetSchema.options.map(variant => variant.shape.kind.value);
 const instructions = [
@@ -50,8 +51,9 @@ const instructions = [
   'For react_reference, use .sldasset import. No component source is fetched or executed.',
 ].join('\n');
 const usage = [
-  'slide-studio-mcp [--root <existing-directory>]',
+  'slide-studio-mcp [--root <existing-directory>] [--live]',
   'Local stdio server. Use a dedicated directory of files you intend to share with the client.',
+  'Pass --live (or SLIDE_STUDIO_LIVE_MCP=1) to also expose live editor bridge tools when Slide Studio Mac has Live MCP Bridge enabled.',
   'The default workspace is the current directory.',
   instructions,
 ].join('\n');
@@ -60,11 +62,20 @@ if (args.length === 1 && ['--help', '-h', 'help'].includes(args[0])) {
   console.log(usage);
   process.exit(0);
 }
-if (args.length && (args.length !== 2 || args[0] !== '--root' || !args[1].trim())) {
-  console.error(usage);
-  process.exit(1);
+let rootArg = null;
+let enableLive = process.env.SLIDE_STUDIO_LIVE_MCP === '1';
+for (let i = 0; i < args.length; i++) {
+  const token = args[i];
+  if (token === '--live') {
+    enableLive = true;
+  } else if (token === '--root' && i + 1 < args.length && args[i + 1].trim()) {
+    rootArg = args[++i];
+  } else {
+    console.error(usage);
+    process.exit(1);
+  }
 }
-const root = resolve(args[1] ?? process.cwd());
+const root = resolve(rootArg ?? process.cwd());
 try {
   const canonical = await realpath(root);
   if (dirname(canonical) === canonical || !(await lstat(root)).isDirectory()) {
@@ -295,6 +306,69 @@ registerTool(
   },
   async ({ asset, path, report, ...options }) => result(nativeOperation(await getAsset({ asset, path }), options, report))
 );
+
+if (enableLive) {
+  registerTool(
+    'sld_live_status',
+    {
+      title: 'Check Slide Studio Live Editor Bridge Status',
+      description: 'Check whether the running Slide Studio Mac app has Live MCP Bridge enabled and which presentation window is attached.',
+      inputSchema: {},
+    },
+    async () => result(await getLiveBridgeStatus())
+  );
+
+  for (const spec of LIVE_TOOL_SPECS) {
+    const schemaFields = {
+      arguments: jsonObject.optional().describe('Native Slide Studio tool arguments object (see sld_live_deck_capabilities).'),
+    };
+    if (spec.requiresDocumentId) {
+      schemaFields.documentId = z.string().min(1).describe(
+        'Required pinned documentId returned by sld_live_deck_read (or sld_live_status).'
+      );
+      schemaFields.idempotencyKey = z.string().min(1).max(128).optional().describe(
+        'Optional idempotency key (1-128 chars) for concurrent deduplication and safe disconnect retries.'
+      );
+    }
+    if (spec.requiresBaseRevision) {
+      schemaFields.baseRevision = z.string().min(1).describe(
+        'Required full composite baseRevision (<64-hex-visual>.<16-hex-notes>) returned by sld_live_deck_read.'
+      );
+    } else if (spec.nativeName === 'studio_run_command') {
+      schemaFields.baseRevision = z.string().min(1).optional().describe(
+        'Full composite baseRevision (<64-hex-visual>.<16-hex-notes>); required for deck-mutating commands.'
+      );
+    }
+    server.registerTool(
+      spec.mcpName,
+      {
+        title: spec.title,
+        description: spec.description,
+        inputSchema: z.object(schemaFields).passthrough(),
+        annotations: { readOnlyHint: spec.readOnly, destructiveHint: spec.destructive, openWorldHint: false },
+      },
+      async input => {
+        try {
+          const { arguments: nestedArgs, ...topLevel } = input ?? {};
+          const forwarded = (nestedArgs && typeof nestedArgs === 'object' && !Array.isArray(nestedArgs))
+            ? { ...nestedArgs }
+            : {};
+          for (const [k, v] of Object.entries(topLevel)) {
+            if (v === undefined) continue;
+            if ((k === 'documentId' || k === 'baseRevision' || k === 'idempotencyKey') &&
+                forwarded[k] !== undefined && forwarded[k] !== v) {
+              throw new Error(`Conflicting ${k} between top-level input and arguments object.`);
+            }
+            forwarded[k] = v;
+          }
+          return await callLiveBridge(spec.nativeName, forwarded);
+        } catch (error) {
+          return { isError: true, content: [{ type: 'text', text: errorText(error) }] };
+        }
+      }
+    );
+  }
+}
 
 class BoundedStdioTransport extends StdioServerTransport {
   send(message) {
