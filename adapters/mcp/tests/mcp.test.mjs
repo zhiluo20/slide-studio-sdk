@@ -22,6 +22,9 @@ import {
   unpackSLD,
 } from '@slidestudio/sdk';
 
+const { vectorPDF } = JSON.parse(await readFile(
+  new URL('../../../schemas/asset-v0.3.guide.json', import.meta.url), 'utf8'
+)).kinds.vector_drawing.example;
 const serverPath = fileURLToPath(new URL('../bin/slide-studio-mcp.mjs', import.meta.url));
 const { colorJPEG, htmlCredit, chartLayout } = JSON.parse(await readFile(new URL('./fixtures.json', import.meta.url), 'utf8'));
 
@@ -68,6 +71,7 @@ function assetCases() {
   const textItem = addText(deck, slide.id, '离线编辑', { bold: true });
   const origin = { x: 0, y: 0, z: 0 };
   return {
+    vector_drawing: { vectorPDF },
     text: { textItem },
     shape: { shapeItem },
     chart: { chartData: { title: 'Count', unit: '', categories: ['A', 'B'], series: [{ name: 'Total', values: [1, 3] }] } },
@@ -108,7 +112,7 @@ function assetCases() {
   };
 }
 
-test('adapter help lists all eight kinds and rejects invalid arguments and missing roots', async context => {
+test('adapter help lists all supported kinds and rejects invalid arguments and missing roots', async context => {
   const root = await mkdtemp(join(tmpdir(), 'sld-adapter-cli-'));
   context.after(() => rm(root, { recursive: true, force: true }));
   function run(args, failure) {
@@ -189,7 +193,7 @@ test('stdio creates editable image records without echoing image bytes in summar
   await assert.rejects(access(join(root, 'bad.sld')), { code: 'ENOENT' });
 });
 
-test('stdio transfers eight asset kinds and only previews representable native operations', async context => {
+test('stdio transfers all supported asset kinds and only previews representable native operations', async context => {
   const { client, root, call, fails } = await connect(context);
   const cases = assetCases();
   const { tools } = await client.listTools();
@@ -202,9 +206,9 @@ test('stdio transfers eight asset kinds and only previews representable native o
   const metadata = { author: 'SDK', description: '本地测试', license: 'CC0', tags: ['offline'] };
   for (const [kind, fields] of Object.entries(cases)) {
     const path = 'assets/' + kind + '.sldasset';
-    const reference = kind === 'react_reference';
+    const importField = ({ react_reference: 'reactReference', vector_drawing: 'vectorPDF' })[kind];
     const request = { outputPath: path, kind, title: kind, ...fields, ...metadata };
-    if (!reference) request.slideIdForOp = 'first';
+    if (!importField) request.slideIdForOp = 'first';
     const receipt = await call('sld_create_asset', request);
     const bytes = await readFile(join(root, path));
     const { asset, manifest } = unpackAsset(bytes);
@@ -221,11 +225,11 @@ test('stdio transfers eight asset kinds and only previews representable native o
       for (const [name, value] of Object.entries(fields)) assert.deepEqual(asset[name], value);
     }
     const report = await call('sld_to_native_operation', { path, slide: 'first', report: true });
-    if (reference) {
+    if (importField) {
       assert.equal(receipt.nativeOperation, undefined);
-      assert.deepEqual(report, { operation: null, omittedFields: [], requiresImport: true, blockedField: 'reactReference' });
+      assert.deepEqual(report, { operation: null, omittedFields: [], requiresImport: true, blockedField: importField });
       assert.deepEqual(await call('sld_to_native_operation', { asset, slide: 'first', report: true }), report);
-      await fails('sld_to_native_operation', { path, slide: 'first' }, /reactReference.*import-asset/);
+      await fails('sld_to_native_operation', { path, slide: 'first' }, new RegExp(importField + '.*import-asset'));
     } else {
       assert.deepEqual(receipt.nativeOperation, toNativeOperation(asset, { slide: 'first' }));
       assert.deepEqual(report.operation, receipt.nativeOperation);
@@ -240,6 +244,7 @@ test('stdio transfers eight asset kinds and only previews representable native o
     assert.equal(info.source, undefined);
     assert.equal(info.markup, undefined);
     assert.equal(info.reactReference, undefined);
+    assert.equal(info.vectorPDF, undefined);
     assert.equal(JSON.stringify([receipt, info]).includes(colorJPEG), false);
     assert.equal((await call('sld_validate_asset', { asset })).valid, true);
     assert.equal((await call('sld_validate_asset', { path })).id, asset.id);

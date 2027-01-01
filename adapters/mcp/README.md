@@ -142,6 +142,8 @@ MCP 0.3.0 与 SDK 0.3.0 配套使用。文稿和素材 Schema 均为 `0.3`。七
 
 引用必须通过完整的 `.sldasset` 导入。创建时省略 `slideIdForOp`；调用 `sld_to_native_operation` 时传入目标 `slide` 和 `report: true`，会返回 `requiresImport: true`、`blockedField: "reactReference"` 和 `operation: null`。
 
+第九类 `vector_drawing` 保存单页 PDF。使用 `sld_create_asset` 时传入 `kind`、`title`、`outputPath` 和规范 Base64 编码的 `vectorPDF`，省略 `slideIdForOp`。通过完整的公开 `.sldasset` 导入。原生操作报告返回 `requiresImport: true` 和 `blockedField: "vectorPDF"`。此适配器不读取客户端的加密素材包。
+
 ### 图表 / Charts
 
 `worksheet.design.glassFinish` 只用于整张图。透明和磨砂主题均可选 `engraved`（整块激光雕刻）、`segmented`（分件）或 `shapeOnly`（仅主体轮廓）。选 `shapeOnly` 时没有矩形底板，整张饼图是一块共享光泽的圆形玻璃。切换图型保留手动选择，`null` 恢复按图型的默认值。不要把该字段放进 `elementStyles`。
@@ -168,10 +170,10 @@ node bin/slide-studio-mcp.mjs --root "$WORKSPACE"
 | --- | --- |
 | 读取 SDK 定义 | `sld_get_schemas`（`target` 为 `document`、`asset` 或默认的 `both`） |
 | 检查摘要与校验 | `sld_inspect`、`sld_inspect_asset`、`sld_validate_document`、`sld_validate_asset` |
-| 新建文稿和八类素材 | `sld_create_deck`、`sld_create_asset` |
+| 新建文稿和九类素材 | `sld_create_deck`、`sld_create_asset` |
 | 回读完整内容 | `sld_unpack_deck`、`sld_unpack_asset` |
 | 预览原生操作，不写入画布 | `sld_to_native_operation`（`report: true` 显示省略字段和完整导入要求） |
 
-`npm test` 只启动本地 stdio 客户端和子进程，使用临时工作区和合成样例。测试数据来自 SDK 的 `scripts/image-fixtures.mjs`、`examples/chart-layout.json` 和 `tests/animation-credits.json` 的 `html-credit` 用例。测试覆盖帮助和错误、Schema 回读、八类素材、密集文字、图表偏移、图片、署名、路径及写入限制。
+`npm test` 只启动本地 stdio 客户端和子进程，使用临时工作区和合成样例。测试数据来自 SDK 的 `scripts/image-fixtures.mjs`、`examples/chart-layout.json` 和 `tests/animation-credits.json` 的 `html-credit` 用例。测试覆盖帮助和错误、Schema 回读、九类素材、密集文字、图表偏移、图片、署名、路径及写入限制。
 
 [Apache-2.0](LICENSE) · [第三方依赖原文](THIRD_PARTY_NOTICES.md)

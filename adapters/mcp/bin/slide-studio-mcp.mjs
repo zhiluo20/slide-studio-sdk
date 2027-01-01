@@ -48,7 +48,7 @@ const instructions = [
   'File limits: .sld 8 MiB, .sldasset 4 MiB, document JSON 6 MiB, asset JSON 2 MiB.',
   'Use outputPath to unpack objects larger than the 2 MiB inline response limit.',
   'Asset kinds: ' + assetKinds.join(', ') + '. Native operations are proposals only.',
-  'For react_reference, use .sldasset import. No component source is fetched or executed.',
+  'For react_reference or vector_drawing, use .sldasset import. No component source is fetched or executed.',
 ].join('\n');
 const usage = [
   'slide-studio-mcp [--root <existing-directory>] [--live]',
@@ -238,10 +238,11 @@ registerTool(
     title: 'Create & Pack a Structured .sldasset Package',
     description:
       'Write a new .sldasset from a complete asset, a workspace path, or kind + title and matching fields. ' +
-      'Use source, markup, nodes, gradient/meshPreset, textItem, shapeItem, chartData or reactReference. ' +
+      'Use source, markup, nodes, gradient/meshPreset, textItem, shapeItem, chartData, reactReference or vectorPDF. ' +
       'Worksheet design supports clearGlass, frostedGlass, bodyOpacity, barCornerRadius, showXTicks, showYTicks and elementStyles keyed by native IDs. ' +
       'Use worksheet.design.glassFinish for engraved, segmented or shapeOnly glass (one silhouette, no rectangular backing). Null clears the override. Never set it inside elementStyles. ' +
       'For react_reference supply name, revision and variant inside reactReference and omit slideIdForOp. ' +
+      'For vector_drawing supply one PDF page as base64 in vectorPDF and omit slideIdForOp. ' +
       'Optional slideIdForOp previews a native operation before writing. Does not apply it or execute code.',
     inputSchema: {
       outputPath: filePath.describe('New workspace .sldasset file'),
@@ -298,7 +299,7 @@ registerTool(
   'sld_to_native_operation',
   {
     title: 'Preview a Native Asset Operation',
-    description: 'Preview one studio_deck_apply operation for an asset or path and a slide UUID or alias. Omit frame coordinates for backgrounds. Use report: true for react_reference or unsupported styles requiring .sldasset import. No execution or writes.',
+    description: 'Preview one studio_deck_apply operation for an asset or path and a slide UUID or alias. Omit frame coordinates for backgrounds. Use report: true for react_reference, vector_drawing or unsupported styles requiring .sldasset import. No execution or writes.',
     inputSchema: {
       ...assetInput, ...operationFields,
       report: z.boolean().optional().describe('Include omitted fields and full-package import requirements.'),

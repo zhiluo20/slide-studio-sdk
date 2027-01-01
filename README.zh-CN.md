@@ -309,7 +309,7 @@ Mac 上按住 ⌘ 可多选图表元素。选中状态不写入文件。用 SDK 
 
 `createCodeAnimationAsset` 可将明确的 HTML 顶部署名、带网址的 CSS 署名注释逐字移入 `description`。只从明确标注中提取 `author`、`license`。原位保留要求、冲突或容量不足会报告具体字段。完整素材校验、打包、解包不会擅自改写输入。
 
-`nativeOperationReport(asset, { slide: 'page-alias' })` 返回提案、未传递的字段路径及是否须用完整包导入。仅在 `operation` 非空时将它交给画布；若 `requiresImport` 为真，请用完整素材包导入。用 `compareAssets(original, returned)` 核对真实回导差异。参见[提案和回读规则](docs/FORMAT.md#projection-and-readback-reports)和[八类字段、示例与保真规则](schemas/asset-v0.3.guide.json)。
+`nativeOperationReport(asset, { slide: 'page-alias' })` 返回提案、未传递的字段路径及是否须用完整包导入。仅在 `operation` 非空时将它交给画布；若 `requiresImport` 为真，请用完整素材包导入。用 `compareAssets(original, returned)` 核对真实回导差异。参见[提案和回读规则](docs/FORMAT.md#projection-and-readback-reports)和[九类字段、示例与保真规则](schemas/asset-v0.3.guide.json)。
 
 ## 命令行
 

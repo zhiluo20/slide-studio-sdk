@@ -41,7 +41,11 @@ try {
   assert.match(schemas.asset.$id, /\/asset-v0\.3\.schema\.json$/);
   const kinds = schemas.asset.oneOf.map(branch => branch.properties.kind.const).sort();
   const create = tools.find(tool => tool.name === 'sld_create_asset');
-  assert.equal(kinds.length, 8);
+  assert.deepEqual(kinds, [
+    'chart', 'code_animation', 'code_component', 'flowing_background', 'react_reference',
+    'scene_3d', 'shape', 'text', 'vector_drawing',
+  ]);
+  assert.equal(create.inputSchema.properties.vectorPDF.type, 'string');
   assert.deepEqual(create.inputSchema.properties.kind.enum.toSorted(), kinds);
   const path = 'offline.sld';
   await call('sld_create_deck', { slides: [{ title: 'Offline' }], outputPath: path });
